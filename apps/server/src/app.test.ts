@@ -152,3 +152,11 @@ test('an answer that is too large is dropped before it fills the memory', async 
 test('search engines are told to stay away', async () => {
   expect((await (await testApp()).app.inject('/api/status')).headers['x-robots-tag']).toContain('noindex');
 });
+
+test('link previews use the address of this install', async () => {
+  const webDir = mkdtempSync(join(tmpdir(), 'encorr-web-'));
+  writeFileSync(join(webDir, 'index.html'), '<head><!--share-image--></head>');
+  const page = async (publicUrl: URL | null, path: string) => (await (await testApp({ webDir, publicUrl })).app.inject(path)).body;
+  for (const path of ['/', '/index.html', '/account']) expect(await page(new URL('https://music.example/'), path)).toBe('<head><meta property="og:image" content="https://music.example/og-image.png" /></head>');
+  expect(await page(null, '/')).toBe('<head></head>');
+});

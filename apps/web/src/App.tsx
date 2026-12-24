@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Compass, ListMusic, Settings, UserRound, UsersRound } from 'lucide-react';
-import { NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { api, can, type MyRequests, type Status, type User } from './api.ts';
 import { AlbumPage, ArtistPage } from './pages/MusicPages.tsx';
 import { RequestsPage } from './pages/RequestsPage.tsx';
@@ -20,7 +20,7 @@ const NAV: { to: string; label: string; Icon: typeof Compass; show?: (u: User) =
 ];
 
 export function Logo() {
-  return <span className="flex items-center gap-3 text-xl font-bold"><img src="/icon.svg" alt="" className="size-9" />Encorr</span>;
+  return <img src="/logo/encorr-logo-on-dark.svg" alt="Encorr" width={2000} height={604} className="h-12 w-auto" />;
 }
 
 function Waiting({ count, className }: { count: number; className: string }) {
@@ -62,7 +62,7 @@ export function App() {
     <div className="md:pl-60">
       <a href="#main" className="button fixed top-2 left-2 z-30 -translate-y-20 focus:translate-y-0">Skip to the page</a>
       <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-gray-700 bg-gray-800/60 p-4 md:flex">
-        <div className="mb-8 px-2 pt-2"><Logo /></div>
+        <Link to="/" className="mb-8 self-start rounded-lg px-1 pt-2"><Logo /></Link>
         {nav.map(({ to, label, Icon }) => (
           <NavLink key={to} to={to} className={({ isActive }) => `mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${isActive ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700'}`}>
             <Icon size={20} aria-hidden />{label}{to === '/requests' && <Waiting count={waiting} className="ml-auto" />}

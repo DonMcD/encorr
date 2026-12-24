@@ -124,13 +124,16 @@ export async function createApp(o: AppOptions) {
   });
   o.extend?.(app);
 
-  const page = o.webDir && existsSync(join(o.webDir, 'index.html')) ? readFileSync(join(o.webDir, 'index.html')) : null;
+  const page = o.webDir && existsSync(join(o.webDir, 'index.html')) 
+    // Link previews need a full address, which is different for every install.
+    ? readFileSync(join(o.webDir, 'index.html'), 'utf8').replace('<!--share-image-->', o.publicUrl ? `<meta property="og:image" content="${o.publicUrl.origin}/og-image.png" />` : '')
+    : null;
   if (page) {
     await app.register(async (scope) => {
       // The app's own files hold no private data, and the sign-in page needs them.
       scope.addHook('onRoute', (route) => { route.config = { ...route.config, public: true }; });
       await scope.register(serveStatic, {
-        root: o.webDir!, wildcard: false, cacheControl: false,
+        root: o.webDir!, wildcard: false, index: false, globIgnore: ['index.html'], cacheControl: false,
         setHeaders: (res, path) => { res.header('cache-control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'); },
       });
     });

@@ -1,4 +1,7 @@
-<img src="apps/web/public/icon.svg" alt="" width="96">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo/encorr-logo-on-dark.svg">
+  <img src="apps/web/public/logo/encorr-logo-on-light.svg" alt="Encorr" width="280">
+</picture>
 
 # Encorr
 
