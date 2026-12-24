@@ -88,7 +88,7 @@ export function AccountPage({ user }: { user: User }) {
           {devices.data?.sessions.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
-                <p className="font-medium">{deviceName(d.userAgent)}{d.current && <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs">This device</span>}</p>
+                <p className="font-medium">{deviceName(d.userAgent)}{d.current && <span className="ml-2 rounded-full bg-brand text-ink px-2 py-0.5 text-xs">This device</span>}</p>
                 <p className="text-sm text-gray-400 wrap-anywhere">{d.ip} · last used {when.format(d.lastSeenAt)}</p>
               </div>
               {!d.current && <button type="button" className="button-quiet shrink-0" onClick={() => end.mutate(d.id)} disabled={end.isPending} aria-label={`Sign out ${deviceName(d.userAgent)}`}>Sign out</button>}

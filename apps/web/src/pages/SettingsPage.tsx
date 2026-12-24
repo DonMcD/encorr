@@ -107,7 +107,7 @@ export function SettingsPage({ user }: { user: User }) {
     <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <h1 className="text-2xl font-bold">Settings</h1>
       <nav aria-label="Settings" className="flex overflow-x-auto border-b border-gray-700">
-        {sections.map(({ id, label }) => <NavLink key={id} to={`/settings/${id}`} className={({ isActive }) => `flex min-h-11 shrink-0 items-center border-b-2 px-2.5 font-medium sm:px-4 ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
+        {sections.map(({ id, label }) => <NavLink key={id} to={`/settings/${id}`} className={({ isActive }) => `flex min-h-11 shrink-0 items-center border-b-2 px-2.5 font-medium sm:px-4 ${isActive ? 'border-brand text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
       </nav>
       <current.Page />
     </div>

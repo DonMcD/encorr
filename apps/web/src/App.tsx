@@ -64,7 +64,7 @@ export function App() {
       <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-gray-700 bg-gray-800/60 p-4 md:flex">
         <Link to="/" className="mb-8 self-start rounded-lg px-1 pt-2"><Logo /></Link>
         {nav.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${isActive ? 'bg-indigo-600 text-white' : 'text-gray-300 hover:bg-gray-700'}`}>
+          <NavLink key={to} to={to} className={({ isActive }) => `mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${isActive ? 'bg-brand text-ink' : 'text-gray-300 hover:bg-gray-700'}`}>
             <Icon size={20} aria-hidden />{label}{to === '/requests' && <Waiting count={waiting} className="ml-auto" />}
           </NavLink>
         ))}
@@ -85,7 +85,7 @@ export function App() {
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-gray-700 bg-gray-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {nav.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${isActive ? 'text-indigo-300' : 'text-gray-400'}`}>
+          <NavLink key={to} to={to} className={({ isActive }) => `relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${isActive ? 'text-brand-light' : 'text-gray-400'}`}>
             <Icon size={22} aria-hidden />{label}{to === '/requests' && <Waiting count={waiting} className="absolute top-1 left-1/2 ml-1.5" />}
           </NavLink>
         ))}

@@ -33,7 +33,7 @@ export function AlbumPage({ user }: { user: User }) {
   return (
     <>
       <Header image={a.image}>
-        <p className="text-sm font-medium text-indigo-300">{TYPES[a.type] ?? 'Album'}</p>
+        <p className="text-sm font-medium text-brand-light">{TYPES[a.type] ?? 'Album'}</p>
         <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.title}</h1>
         <p className="text-gray-300"><Link to={`/artist/${a.artistId}`} className="inline-block py-2.5 font-semibold text-white underline-offset-4 hover:underline">{a.artist}</Link>{long(a.date) && ` · ${long(a.date)}`}</p>
         {a.status && <StatusBadge status={a.status} />}
@@ -63,7 +63,7 @@ function AlreadyThere({ albums }: { albums: ArtistPageData['albums'] }) {
   if (!asked.length && !here.length) return null;
   const count = (list: typeof albums) => `${list.length} ${list.every((a) => a.type === 'album') ? 'album' : 'release'}${list.length === 1 ? '' : 's'}`;
   const text = [asked.length && `${count(asked)} already requested`, here.length && `${count(here)} already in the library`].filter(Boolean).join(' · ');
-  return <p className="flex items-start justify-center gap-2 text-sm text-indigo-200 sm:justify-start"><Info size={18} className="mt-px shrink-0" aria-hidden />{text}</p>;
+  return <p className="flex items-start justify-center gap-2 text-sm text-brand-light sm:justify-start"><Info size={18} className="mt-px shrink-0" aria-hidden />{text}</p>;
 }
 
 export function ArtistPage({ user }: { user: User }) {
@@ -77,7 +77,7 @@ export function ArtistPage({ user }: { user: User }) {
   return (
     <>
       <Header image={a.image} round>
-        <p className="text-sm font-medium text-indigo-300">Artist</p>
+        <p className="text-sm font-medium text-brand-light">Artist</p>
         <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.name}</h1>
         {a.status ? <StatusBadge status={a.status} /> : can(user, 'request.artists') && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request artist</button>}
         {!a.status && <AlreadyThere albums={a.albums} />}

@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import type { ItemStatus, RequestStatus } from './api.ts';
 
 type Badge = { label: string; Icon: LucideIcon; tone: string };
-const REQUESTED: Badge = { label: 'Requested', Icon: Clock, tone: 'bg-indigo-600 text-white' };
+const REQUESTED: Badge = { label: 'Requested', Icon: Clock, tone: 'bg-brand text-ink' };
 const BADGES: Record<Exclude<ItemStatus, null> | RequestStatus, Badge> = {
   available: { label: 'Available', Icon: CheckCircle2, tone: 'bg-green-700 text-white' },
   partial: { label: 'Partly available', Icon: CircleDashed, tone: 'bg-teal-700 text-white' },

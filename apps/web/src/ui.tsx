@@ -42,7 +42,7 @@ export function Select({ label, hint, value, onChange, options }: { label: strin
 export function Check({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-indigo-500" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-brand" />
       <span><span className="font-medium">{label}</span>{hint && <span className="block text-sm text-gray-400">{hint}</span>}</span>
     </label>
   );
@@ -69,7 +69,7 @@ export function Sheet({ label, title, detail, image, onClose, children }: { labe
         <header className="flex items-start gap-4">
           {image}
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-indigo-300">{label}</p>
+            <p className="text-sm text-brand-light">{label}</p>
             <h2 id={id} className="text-xl font-bold wrap-anywhere">{title}</h2>
             {detail && <p className="text-gray-300 wrap-anywhere">{detail}</p>}
           </div>

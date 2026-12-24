@@ -27,7 +27,7 @@ export function LimitFields({ value, onChange }: { value: Limit; onChange: (valu
 
 export function PermissionChecks({ value, onChange }: { value: Permission[]; onChange: (value: Permission[]) => void }) {
   return SECTIONS.map(({ title, items }) => (
-    <fieldset key={title}><legend className="text-sm font-medium text-indigo-300">{title}</legend>
+    <fieldset key={title}><legend className="text-sm font-medium text-brand-light">{title}</legend>
       {items.map(([p, label, hint]) => <Check key={p} label={label} {...(hint ? { hint } : {})} checked={value.includes(p)} onChange={(on) => onChange(on ? [...value, p] : value.filter((x) => x !== p))} />)}
     </fieldset>
   ));

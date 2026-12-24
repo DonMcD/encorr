@@ -111,7 +111,7 @@ export function RequestsPage({ user }: { user: User }) {
   });
   const rows = q.data?.pages.flatMap((p) => p.requests) ?? [];
   const limit = mine.data?.limit;
-  const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-full border px-4 font-medium ${on ? 'border-indigo-400 bg-indigo-600 text-white' : 'border-gray-600 text-gray-200 hover:bg-gray-800'}`;
+  const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-full border px-4 font-medium ${on ? 'border-brand bg-brand text-ink' : 'border-gray-600 text-gray-200 hover:bg-gray-800'}`;
   return (
     <div className="max-w-4xl pt-[max(1.5rem,env(safe-area-inset-top))]">
       <h1 className="mb-6 text-2xl font-bold">{can(user, 'requests.view') ? 'Requests' : 'Your requests'}</h1>

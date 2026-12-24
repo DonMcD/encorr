@@ -15,9 +15,9 @@ const Saved = z.object({ url: z.string(), events: z.array(z.enum(EVENTS)) });
 export interface Message { event: Event | 'test'; kind: string; title: string; artist: string; requestedBy: string[]; note: string; at: string; mbid: string | null }
 
 const TEXT: Record<Message['event'], { title: string; color: number }> = {
-  pending: { title: 'New request waiting for approval', color: 0xfbbf24 }, approved: { title: 'Request approved', color: 0x6366f1 },
+  pending: { title: 'New request waiting for approval', color: 0xfbbf24 }, approved: { title: 'Request approved', color: 0xa970ff },
   declined: { title: 'Request declined', color: 0xb91c1c }, available: { title: 'Now available', color: 0x16a34a },
-  problem: { title: 'A request needs attention', color: 0xf97316 }, test: { title: 'Encorr is connected', color: 0x6366f1 },
+  problem: { title: 'A request needs attention', color: 0xf97316 }, test: { title: 'Encorr is connected', color: 0xa970ff },
 };
 /** Names and titles are written by other people, so nothing in them may act as formatting. */
 const plain = (s: string) => s.slice(0, 200).replace(/[\\*_~`|>#[\]()<@:-]/g, '\\$&');

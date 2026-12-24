@@ -27,8 +27,8 @@ function RequestForm({ item, user, close }: { item: Wanted; user: User; close: (
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium">What should be added?</legend>
           {([['all', 'All albums', `Up to ${item.albumCount ?? 0} albums, plus new ones as they come out.`], ['future', 'New releases only', 'Nothing now. Albums are added as they come out.']] as const).map(([value, label, hint]) => (
-            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-gray-600 p-3 has-checked:border-indigo-400 has-checked:bg-indigo-950/60">
-              <input type="radio" name="monitor" checked={monitor === value} onChange={() => setMonitor(value)} className="mt-1 size-4 accent-indigo-500" />
+            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-gray-600 p-3 has-checked:border-brand has-checked:bg-brand-deep/60">
+              <input type="radio" name="monitor" checked={monitor === value} onChange={() => setMonitor(value)} className="mt-1 size-4 accent-brand" />
               <span><span className="font-medium">{label}</span><span className="block text-sm text-gray-300">{hint}</span></span>
             </label>
           ))}

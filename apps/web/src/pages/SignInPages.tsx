@@ -23,7 +23,7 @@ export function EntryForm({ title, intro, path, action, next, wait, others, chil
     send.mutate(Object.fromEntries(new FormData(e.currentTarget)));
   };
   return (
-    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-indigo-950/60 to-gray-900 p-4">
+    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-brand-deep/60 to-gray-900 p-4">
       <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-gray-700 bg-gray-800/70 p-6 sm:p-8">
         <Logo />
         <div><h1 className="text-2xl font-bold">{title}</h1><p className="mt-1 text-gray-300">{intro}</p></div>

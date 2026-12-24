@@ -84,11 +84,11 @@ function PersonForm({ p, me, state, close }: { p: Person; me: User; state: Peopl
         {!self && <Select label="Group" value={groupId} onChange={(v) => setGroupId(Number(v))} options={state.groups.filter((g) => g.usable || g.id === p.groupId).map((g) => [g.id, g.name])} {...(group.admin ? { hint: 'Admins can do everything.' } : {})} />}
         {!self && !group.admin && <>
           <details className="rounded-lg border border-gray-600 px-4">
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Permissions{count > 0 && <span className="ml-2 rounded-full bg-indigo-600 px-2 py-0.5 text-xs">{count} changed</span>}</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Permissions{count > 0 && <span className="ml-2 rounded-full bg-brand text-ink px-2 py-0.5 text-xs">{count} changed</span>}</summary>
             <div className="space-y-4 pb-4">
               <p className="text-sm text-gray-300">What you choose here wins over the group.</p>
               {SECTIONS.map(({ title, items }) => (
-                <fieldset key={title} className="space-y-3"><legend className="mb-2 text-sm font-medium text-indigo-300">{title}</legend>
+                <fieldset key={title} className="space-y-3"><legend className="mb-2 text-sm font-medium text-brand-light">{title}</legend>
                   {items.map(([permission, label]) => {
                     const from = group.permissions.includes(permission);
                     // Someone who does not have a permission cannot hand it out.
@@ -148,7 +148,7 @@ function GroupForm({ g, close }: { g: GroupInfo | null; close: () => void }) {
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate(g ? { path: `/groups/${g.id}`, method: 'PUT', body: value } : { path: '/groups', method: 'POST', body: value }); }}>
       <Field label="Name" value={value.name} onChange={(e) => change({ name: e.target.value })} maxLength={40} autoComplete="off" required />
       <PermissionChecks value={value.permissions} onChange={(permissions) => change({ permissions })} />
-      <fieldset><legend className="text-sm font-medium text-indigo-300">Limit</legend>
+      <fieldset><legend className="text-sm font-medium text-brand-light">Limit</legend>
         <Check label="Limit the number of requests" checked={!!value.limit} onChange={(on) => change({ limit: on ? START : null })} />
         {value.limit && <LimitFields value={value.limit} onChange={(limit) => change({ limit })} />}
       </fieldset>
@@ -254,7 +254,7 @@ export function PeoplePage({ me }: { me: User }) {
       </header>
       {can(me, 'people.manage') && (
         <nav aria-label="People" className="flex border-b border-gray-700">
-          {[['/people', 'People'], ['/people/groups', 'Groups']].map(([to, label]) => <NavLink key={to} to={to!} end className={({ isActive }) => `flex min-h-11 items-center border-b-2 px-4 font-medium ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
+          {[['/people', 'People'], ['/people/groups', 'Groups']].map(([to, label]) => <NavLink key={to} to={to!} end className={({ isActive }) => `flex min-h-11 items-center border-b-2 px-4 font-medium ${isActive ? 'border-brand text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
         </nav>
       )}
       {section === 'groups' && can(me, 'people.manage') ? <GroupList state={q.data} me={me} /> : <PeopleList state={q.data} me={me} setOpen={setOpen} />}

@@ -8,7 +8,7 @@ import { EntryForm, OtherWays, type Outside } from './SignInPages.tsx';
 
 export function Note({ title, text }: { title: string; text: string }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-indigo-950/60 to-gray-900 p-4">
+    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-brand-deep/60 to-gray-900 p-4">
       <div className="w-full max-w-md space-y-5 rounded-2xl border border-gray-700 bg-gray-800/70 p-6 sm:p-8">
         <Logo />
         <div><h1 className="text-2xl font-bold">{title}</h1><p role="alert" className="mt-1 text-gray-300">{text}</p></div>
