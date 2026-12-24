@@ -32,7 +32,7 @@ export function Art({ src, round, className = '' }: { src: string; round?: boole
   );
 }
 
-export function MusicCard({ to, title, detail, image, round, status }: { to: string; title: string; detail: string; image: string; round?: boolean; status: ItemStatus }) {
+export function MusicCard({ to, title, detail, reason, image, round, status }: { to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus }) {
   return (
     <li className="min-w-0">
       <Link to={to} className={`group block rounded-xl ${round ? 'text-center' : ''}`}>
@@ -41,7 +41,8 @@ export function MusicCard({ to, title, detail, image, round, status }: { to: str
           {status && <span className="absolute top-2 right-2"><StatusBadge status={status} small /></span>}
         </div>
         <p className="mt-2 line-clamp-2 font-semibold wrap-anywhere">{title}</p>
-        <p className="line-clamp-2 text-sm text-gray-400 wrap-anywhere">{detail}</p>
+        {detail && <p className="line-clamp-2 text-sm text-gray-400 wrap-anywhere">{detail}</p>}
+        {reason && <p className="mt-0.5 line-clamp-2 text-xs text-brand-light wrap-anywhere">{reason}</p>}
       </Link>
     </li>
   );

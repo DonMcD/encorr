@@ -54,7 +54,7 @@ export function PageState({ error, retry, loading = 'Loading…' }: { error: Err
 }
 
 /** After anything that changes requests, everything that shows their state is out of date. */
-export const refreshRequests = (client: QueryClient) => Promise.all(['requests', 'my-requests', 'album', 'artist', 'search'].map((k) => client.invalidateQueries({ queryKey: [k] })));
+export const refreshRequests = (client: QueryClient) => Promise.all(['for-you', 'requests', 'my-requests', 'album', 'artist', 'search'].map((k) => client.invalidateQueries({ queryKey: [k] })));
 
 /** A dialog on computers and a sheet at the bottom on phones. `children` gets a function that closes it. */
 export function Sheet({ label, title, detail, image, onClose, children }: { label: string; title: string; detail?: string; image?: ReactNode; onClose: () => void; children: (close: () => void) => ReactNode }) {

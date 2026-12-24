@@ -23,7 +23,7 @@ The project folder is empty, so this is a new build.
 - Discover page, artist page, album page, request flow, request list, admin approval, user management, settings, setup wizard.
 - In-app status, plus Discord and generic webhook notifications.
 
-**Not in v1:** Jellyfin sign-in, email or push notifications, multiple Lidarr servers, playlist import, music playback, personal recommendations, native apps.
+**Not in v1:** Jellyfin sign-in, email or push notifications, multiple Lidarr servers, playlist import, music playback, native apps.
 
 **Would count as failure:** a non-technical user can't find a well-known album; requesting one album downloads an artist's whole discography; the Lidarr API key reaches a browser.
 
@@ -152,6 +152,7 @@ Desktop                                     Phone
 - **Search:** results update as you type, `/` focuses the box, arrow keys work, and recent searches are saved.
 - **Request pop-up:** a dialog on desktop, a bottom sheet on phones. Quality and folder choices appear only for users allowed to change them.
 - **Discover:** recent requests, popular albums, new releases and genres. Popular music and genres come from Deezer. New releases come from ListenBrainz, ranked by how many people listen to the artist, because Deezer's list is empty. They load separately, so the page never waits for them.
+- **For you:** each person gets their own albums and artists on Discover, worked out only from their own requests. Newer requests count more (halving every 90 days), and an artist request counts more than an album. Similar artists come from Deezer, and each suggestion says which request it came from. Nobody else sees the list. It is kept in memory for an hour, never saved.
 - **Mobile:** 44px touch targets, safe-area support, no hover-only actions, no sideways page scrolling from 360px up.
 - **Accessibility:** WCAG AA contrast, full keyboard use, reduced-motion support.
 - Every page has designed loading, empty and error states.

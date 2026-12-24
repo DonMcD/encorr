@@ -2,18 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, type DiscoverData, type GenreData, type GenreLink, type ItemStatus, type RequestList } from '../api.ts';
+import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type ItemStatus, type RequestList } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { PageState, Problem, useTitle } from '../ui.tsx';
 
 /** A row that scrolls sideways: swipe on a phone, buttons for a mouse. */
-function Row({ title, children }: { title: string; children: ReactNode }) {
+function Row({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
   const move = (way: 1 | -1) => list.current?.scrollBy({ left: way * list.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const arrow = 'hidden size-11 place-items-center rounded-lg text-gray-300 hover:bg-gray-800 md:grid';
   return (
     <section className="mt-8">
-      <div className="mb-3 flex min-h-11 items-center"><h2 className="flex-1 text-xl font-bold">{title}</h2>
+      <div className="mb-3 flex min-h-11 items-center"><div className="min-w-0 flex-1"><h2 className="text-xl font-bold">{title}</h2>{note && <p className="text-sm text-gray-400 wrap-anywhere">{note}</p>}</div>
         <button type="button" className={arrow} onClick={() => move(-1)} aria-label={`${title}: back`}><ChevronLeft size={22} aria-hidden /></button>
         <button type="button" className={arrow} onClick={() => move(1)} aria-label={`${title}: more`}><ChevronRight size={22} aria-hidden /></button>
       </div>
@@ -32,6 +32,28 @@ export function GenreLinks({ genres }: { genres: GenreLink[] }) {
   return <ul className="flex flex-wrap gap-3">{genres.map((g) => <li key={g.id}><Link to={`/genre/${encodeURIComponent(g.id)}`} className="button-quiet">{g.name}</Link></li>)}</ul>;
 }
 
+const list = (names: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+/** Made from this person's own requests. */
+function ForYou() {
+  const q = useQuery({
+    queryKey: ['for-you'], queryFn: () => api<{ suggestions: ForYouData }>('/discover/for-you'), staleTime: 5 * 60_000,
+    // A new list is on its way, so look again shortly.
+    refetchInterval: (query) => (query.state.data?.suggestions?.updating ? 5000 : false),
+  });
+  // The rest of the page still works without it.
+  if (q.isError) return null;
+  if (!q.data) return <Row title="Albums for you" note="Finding music you might like…"><Waiting /></Row>;
+  const s = q.data.suggestions;
+  if (!s) return <section className="mt-8"><h2 className="text-xl font-bold">For you</h2><p className="mt-1 text-gray-300">Request something you love, and music like it will appear here.</p></section>;
+  const like = (name: string) => `Because you requested ${name}`;
+  return (
+    <>
+      {s.albums.length > 0 && <Row title="Albums for you" note={`From your requests, such as ${list(s.basedOn)}. Only you see this.`}>{s.albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={a.artist} reason={like(a.because)} image={a.image} status={a.status} />)}</Row>}
+      {s.artists.length > 0 && <Row title="Artists for you">{s.artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="" reason={like(a.because)} image={a.image} round status={a.status} />)}</Row>}
+    </>
+  );
+}
+
 export function Discover() {
   const stale = { staleTime: 5 * 60_000 };
   const home = useQuery({ queryKey: ['discover'], queryFn: () => api<DiscoverData & { genres: { id: number; name: string }[] }>('/discover'), ...stale });
@@ -40,6 +62,7 @@ export function Discover() {
   return (
     <>
       {!!recent.data?.requests.length && <Row title="Recent requests">{recent.data.requests.map((r) => <MusicCard key={r.id} to={`/${r.kind}/${r.deezerId}`} title={r.title} detail={r.kind === 'album' ? r.artist : 'Artist'} image={r.image} round={r.kind === 'artist'} status={shown(r.status)} />)}</Row>}
+      <ForYou />
       {home.isError ? <div className="mx-auto mt-10 max-w-md space-y-4"><Problem error={home.error} /><button type="button" className="button-quiet w-full" onClick={() => home.refetch()}>Try again</button></div> : <>
         <Row title="Popular albums">{home.data ? albumCards(home.data.albums) : <Waiting />}</Row>
         {/* Left out when there is nothing to show, because the rest of the page still works. */}

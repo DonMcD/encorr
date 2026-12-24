@@ -17,6 +17,7 @@ import { registerNotifications } from './notifications/routes.ts';
 import { registerPeople } from './people/routes.ts';
 import type { People } from './people/store.ts';
 import { registerDiscover } from './discover/routes.ts';
+import type { SuggestionsFor } from './discover/suggestions.ts';
 import type { Genres } from './discover/genres.ts';
 import type { FreshReleases } from './discover/discover.ts';
 import type { Db } from './db.ts';
@@ -45,6 +46,7 @@ export interface AppOptions extends AuthOptions {
   deezer: Deezer;
   fresh: FreshReleases;
   genres: Genres;
+  suggestions: SuggestionsFor;
   settings: LidarrSettings;
   requests: Requests;
   library: Library;

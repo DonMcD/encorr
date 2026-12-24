@@ -18,7 +18,7 @@ const plain = (name: string) => fold(name).replace(/^the /, '');
 /** People type "jazz music" or "shoegaze albums". */
 const EXTRA = /\s+(?:music|genre|albums?|artists?|bands?)$/;
 
-export function createGenres(o: { musicBrainz: Pick<MusicBrainz, 'genres' | 'artistsTagged'>; deezer: Deezer; fetch?: typeof fetch; now?: () => number }) {
+export function createGenres(o: { musicBrainz: Pick<MusicBrainz, 'genres' | 'artistsTagged'>; deezer: Deezer; take?: () => Promise<void>; fetch?: typeof fetch; now?: () => number }) {
   const { musicBrainz, deezer, fetch: call = fetch, now = Date.now } = o;
   const own = GENRES.map((g) => ({ link: g as GenreLink, key: fold(g.name) }));
   let all = own;
@@ -37,8 +37,8 @@ export function createGenres(o: { musicBrainz: Pick<MusicBrainz, 'genres' | 'art
     }).catch((e) => { console.error(`The list of genres could not be loaded. ${e}`); until = now() + 25_000; }).finally(() => { running = null; }));
   }
 
-  // One genre needs about 20 calls to Deezer. This leaves more than half of the allowance for searches.
-  const take = createLimiter(20, 5000, 15_000);
+  // One genre needs about 20 calls to Deezer.
+  const take = o.take ?? createLimiter(20, 5000, 15_000);
   const ranked = new Map<string, { list: string[]; until: number }>();
 
   /** The artists people connect most with a genre. Fame alone would put Nirvana under hip hop. */

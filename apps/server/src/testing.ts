@@ -4,6 +4,7 @@ import { ADMINS, MANAGERS, MEMBERS } from './auth/permissions.ts';
 import { createStore } from './auth/store.ts';
 import { openDb } from './db.ts';
 import type { FreshRelease } from './discover/discover.ts';
+import { createSuggestions } from './discover/suggestions.ts';
 import { createGenres } from './discover/genres.ts';
 import { createIdentities } from './sign-in/identities.ts';
 import { createOidc } from './sign-in/oidc.ts';
@@ -12,7 +13,7 @@ import { createLidarrSettings } from './lidarr/settings.ts';
 import type { Deezer } from './metadata/deezer.ts';
 import { createNotifier } from './notifications/notify.ts';
 import { createPeople } from './people/store.ts';
-import { createLibrary } from './requests/library.ts';
+import { createLibrary, requestState } from './requests/library.ts';
 import { createRequests } from './requests/store.ts';
 import { createSecrets } from './secrets.ts';
 
@@ -24,7 +25,7 @@ export const fakeDeezer = (o: Partial<Deezer> = {}): Deezer => {
   return {
     artists: async () => [], albums: async () => [album(1)], tracks: async () => [], album: async (id: number) => album(id),
     artist: async () => ({ id: 9, name: 'Radiohead', nb_fan: 5 }), artistAlbums: async () => [album(1), album(2)],
-    chartAlbums: async () => [album(1), album(2)], chartArtists: async () => [{ id: 9, name: 'Radiohead', nb_fan: 5 }], ...o,
+    chartAlbums: async () => [album(1), album(2)], chartArtists: async () => [{ id: 9, name: 'Radiohead', nb_fan: 5 }], related: async () => [], ...o,
   } as Deezer;
 };
 export const sameSite = { 'sec-fetch-site': 'same-origin' };
@@ -44,6 +45,7 @@ export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fe
     store, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null,
     deezer: fakeDeezer(), settings, requests, library, people, notifier,
     genres: createGenres({ musicBrainz: { genres: async () => ['shoegaze', 'hip hop', 'jazz', 'jazz fusion', 'free jazz', 'black metal'], artistsTagged: async () => [{ id: 'rh', name: 'Radiohead', votes: 5, topVotes: 5 }] }, deezer: o.deezer ?? fakeDeezer(), fetch: async () => Response.json([{ artist_mbid: 'rh', total_user_count: 9 }]) }),
+    suggestions: createSuggestions({ deezer: o.deezer ?? fakeDeezer(), requests, take: async () => {}, albumStatus: (a) => requestState(requests.openStatuses('album').get(a.id)) ?? library.find(a.title, a.artist) }),
     db, identities, plex, oidc, fresh: async () => o.releases ?? [],
     ...o,
   });

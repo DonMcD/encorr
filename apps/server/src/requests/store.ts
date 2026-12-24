@@ -12,6 +12,9 @@ export interface MusicRequest {
 }
 export interface NewRequest { kind: Kind; deezerId: number; title: string; artist: string; image: string; monitor: Monitor; options: Overrides; approved: boolean }
 
+/** One thing a person asked for, whatever became of it. */
+export interface Taste { kind: Kind; deezerId: number; artist: string; at: number }
+
 export class LimitError extends Error {}
 export interface Limit { count: number; days: number }
 
@@ -66,6 +69,9 @@ export function createRequests(db: Db, now: () => number = Date.now) {
     list: (o: { userId?: number; before?: number; limit: number; waiting?: boolean }) =>
       many(`SELECT * FROM request WHERE id<? ${o.waiting ? "AND status='pending'" : ''} ${o.userId ? 'AND id IN (SELECT request_id FROM request_user WHERE user_id=?)' : ''} ORDER BY id DESC LIMIT ?`,
         o.before ?? Number.MAX_SAFE_INTEGER, ...(o.userId ? [o.userId] : []), o.limit),
+    /** What this person asked for, newest first. */
+    taste: (userId: number): Taste[] => db.prepare('SELECT r.kind, r.deezer_id, r.artist, u.at FROM request_user u JOIN request r ON r.id=u.request_id WHERE u.user_id=? ORDER BY u.at DESC, r.id DESC LIMIT 200')
+      .all(userId).map((r) => ({ kind: r.kind as Kind, deezerId: r.deezer_id as number, artist: r.artist as string, at: r.at as number })),
     due: () => many("SELECT * FROM request WHERE status='approved' AND next_try_at<=? ORDER BY id LIMIT 20", now()),
     active: () => many("SELECT * FROM request WHERE status IN ('sent','downloading','partial') ORDER BY id"),
     finished: () => many("SELECT * FROM request WHERE status='available' AND monitor<>'future' AND mbid IS NOT NULL"),
