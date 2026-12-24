@@ -1,3 +1,4 @@
+import type {} from '@fastify/cookie';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';

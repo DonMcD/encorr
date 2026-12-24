@@ -1,0 +1,83 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { api, type AlbumPageData, type ArtistPageData, type User } from '../api.ts';
+import { Art, GRID, MusicCard, StatusBadge, TYPES } from '../components.tsx';
+import { RequestDialog } from '../RequestDialog.tsx';
+import { PageState } from '../ui.tsx';
+
+const minutes = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const long = (iso: string) => (/^[1-9]\d{3}-\d\d-\d\d$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: 'UTC' }) : '');
+
+function Header({ image, round, children }: { image: string; round?: boolean; children: ReactNode }) {
+  const navigate = useNavigate();
+  return (
+    <>
+      <button type="button" onClick={() => (history.state?.idx > 0 ? navigate(-1) : navigate('/'))} className="mt-[max(0.75rem,env(safe-area-inset-top))] -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-gray-300 hover:text-white"><ArrowLeft size={20} aria-hidden />Back</button>
+      <header className="mt-2 flex flex-col items-center gap-6 text-center sm:flex-row sm:items-end sm:text-left">
+        <Art src={image} round={!!round} className="w-48 shrink-0 shadow-2xl sm:w-56" />
+        <div className="min-w-0 space-y-3">{children}</div>
+      </header>
+    </>
+  );
+}
+
+export function AlbumPage({ user }: { user: User }) {
+  const { id = '' } = useParams();
+  const [asking, setAsking] = useState(false);
+  const q = useQuery({ queryKey: ['album', id], queryFn: () => api<AlbumPageData>(`/albums/${id}`) });
+  if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
+  const a = q.data;
+  return (
+    <>
+      <Header image={a.image}>
+        <p className="text-sm font-medium text-indigo-300">{TYPES[a.type] ?? 'Album'}</p>
+        <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.title}</h1>
+        <p className="text-gray-300"><Link to={`/artist/${a.artistId}`} className="inline-block py-2.5 font-semibold text-white underline-offset-4 hover:underline">{a.artist}</Link>{long(a.date) && ` · ${long(a.date)}`}</p>
+        {a.status && <StatusBadge status={a.status} />}
+        {!a.status && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request album</button>}
+      </Header>
+      {a.tracks.length > 0 && (
+        <section className="mt-8 max-w-3xl">
+          <h2 className="mb-2 text-xl font-bold">Songs</h2>
+          <ol className="divide-y divide-gray-800">
+            {a.tracks.map((t, i) => (
+              <li key={t.id} className="flex items-baseline gap-4 py-3"><span className="w-6 shrink-0 text-right text-sm text-gray-400 tabular-nums">{i + 1}</span><span className="min-w-0 flex-1 wrap-anywhere">{t.title}</span><span className="text-sm text-gray-400 tabular-nums">{minutes(t.seconds)}</span></li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {asking && <RequestDialog item={{ kind: 'album', id: a.id, title: a.title, artist: a.artist, image: a.image }} user={user} onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
+const GROUPS = [['album', 'Albums'], ['ep', 'EPs'], ['single', 'Singles'], ['compile', 'Compilations']] as const;
+
+export function ArtistPage({ user }: { user: User }) {
+  const { id = '' } = useParams();
+  const [asking, setAsking] = useState(false);
+  const q = useQuery({ queryKey: ['artist', id], queryFn: () => api<ArtistPageData>(`/artists/${id}`) });
+  if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
+  const a = q.data;
+  const albumCount = a.albums.filter((x) => x.type === 'album').length;
+  return (
+    <>
+      <Header image={a.image} round>
+        <p className="text-sm font-medium text-indigo-300">Artist</p>
+        <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.name}</h1>
+        {a.status ? <StatusBadge status={a.status} /> : <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request artist</button>}
+      </Header>
+      {GROUPS.map(([type, title]) => {
+        const albums = a.albums.filter((x) => x.type === type);
+        return albums.length > 0 && (
+          <section key={type} className="mt-10"><h2 className="mb-4 text-xl font-bold">{title}</h2>
+            <ul className={GRID}>{albums.map((x) => <MusicCard key={x.id} to={`/album/${x.id}`} title={x.title} detail={x.year > '0000' ? x.year : ''} image={x.image} status={x.status} />)}</ul>
+          </section>
+        );
+      })}
+      {asking && <RequestDialog item={{ kind: 'artist', id: a.id, title: a.name, artist: a.name, image: a.image, albumCount }} user={user} onClose={() => setAsking(false)} />}
+    </>
+  );
+}

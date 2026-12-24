@@ -1,19 +1,34 @@
-import type { FastifyInstance } from 'fastify';
 import { createApp, type AppOptions } from './app.ts';
 import { hashPassword } from './auth/passwords.ts';
 import { createStore, type Role } from './auth/store.ts';
 import { openDb } from './db.ts';
+import { createLidarrSettings } from './lidarr/settings.ts';
+import type { Deezer } from './metadata/deezer.ts';
+import { createLibrary } from './requests/library.ts';
+import { createRequests } from './requests/store.ts';
+import { createSecrets } from './secrets.ts';
 
 export const PASSWORD = 'correct horse battery';
-export const emptyResult = { top: null, artists: [], albums: [], songs: [], partial: false, tookMs: 0 };
+/** Deezer with two albums by one artist. */
+export const fakeDeezer = (o: Partial<Deezer> = {}): Deezer => {
+  const names: Record<number, string> = { 1: 'In Rainbows', 2: 'Kid A', 3: 'Obscure Tape' };
+  const album = (id: number) => ({ id, title: names[id] ?? 'Unknown', record_type: 'album', artist: { id: 9, name: 'Radiohead' }, upc: `1234567890${id}`, release_date: '2007-10-10', fans: 10 - id, tracks: { data: [{ id: 5, title: '15 Step', duration: 237 }] } });
+  return {
+    artists: async () => [], albums: async () => [album(1)], tracks: async () => [], album: async (id: number) => album(id),
+    artist: async () => ({ id: 9, name: 'Radiohead', nb_fan: 5 }), artistAlbums: async () => [album(1), album(2)], ...o,
+  } as Deezer;
+};
 export const sameSite = { 'sec-fetch-site': 'same-origin' };
 
-export async function testApp(o: Partial<AppOptions> = {}) {
+export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fetch } = {}) {
   const db = openDb(':memory:');
   const store = createStore(db);
+  const settings = createLidarrSettings(db, createSecrets(Buffer.alloc(32, 7)), o.lidarrFetch);
+  const requests = createRequests(db);
+  const library = createLibrary();
   const app = await createApp({
     store, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null,
-    services: { search: async () => emptyResult, match: async () => ({ status: 'not_found' }) },
+    deezer: fakeDeezer(), settings, requests, library,
     ...o,
   });
   const addUser = async (email: string, role: Role = 'user') => store.createUser({ email, name: email, role, passwordHash: await hashPassword(PASSWORD) });
@@ -23,6 +38,5 @@ export async function testApp(o: Partial<AppOptions> = {}) {
     const c = (await login(email)).cookies[0]!;
     return { ...sameSite, cookie: `${c.name}=${c.value}` };
   };
-  return { app, db, store, addUser, login, as };
+  return { app, db, store, settings, requests, library, addUser, login, as };
 }
-export type TestApp = { app: FastifyInstance };

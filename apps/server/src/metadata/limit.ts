@@ -2,6 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 /** Thrown when an outside service is overloaded or has refused us for now. Trying again later may work. */
 export class BusyError extends Error {}
+export class NotFoundError extends Error {}
 
 /** Allows at most `count` calls in any `windowMs`. Calls that would wait longer than `maxWaitMs` fail at once. */
 export function createLimiter(count: number, windowMs: number, maxWaitMs: number) {

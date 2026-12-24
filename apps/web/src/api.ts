@@ -1,7 +1,20 @@
-import type { SearchItem, SearchResult } from '../../server/src/search/search.ts';
+import type { SearchItem as Found } from '../../server/src/search/search.ts';
+import type { LidarrOptions } from '../../server/src/lidarr/client.ts';
+import type { Defaults } from '../../server/src/lidarr/settings.ts';
+import type { ItemStatus } from '../../server/src/requests/library.ts';
+import type { AlbumPageData, ArtistPageData, RequestView } from '../../server/src/requests/routes.ts';
+import type { RequestStatus } from '../../server/src/requests/store.ts';
 import type { SessionInfo, User } from '../../server/src/auth/store.ts';
 
-export type { SearchItem, SearchResult, User };
+export type { AlbumPageData, ArtistPageData, Defaults, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
+export type SearchItem = Found & { status: ItemStatus };
+export interface SearchResult { top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[]; partial: boolean }
+export interface RequestList { requests: RequestView[]; next: number | null }
+export interface LidarrState { saved: { url: string; defaults: Defaults } | null; options: LidarrOptions | null; problems: string[] }
+export interface RequestOptions extends Pick<LidarrOptions, 'qualityProfiles' | 'metadataProfiles'> {
+  rootFolders: { name: string; path: string }[]; defaults: Pick<Defaults, 'qualityProfileId' | 'metadataProfileId' | 'rootFolder'>;
+}
+export const canManage = (u: User) => u.role === 'admin' || u.role === 'manager';
 export type Device = SessionInfo & { current: boolean };
 export interface Status { setupNeeded: boolean; user: User | null }
 

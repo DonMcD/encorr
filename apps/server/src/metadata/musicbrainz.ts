@@ -21,7 +21,8 @@ export interface MusicBrainzOptions extends ClientOptions { gapMs?: number; atte
 export function createMusicBrainz(o: MusicBrainzOptions = {}) {
   const base = o.baseUrl ?? 'https://musicbrainz.org/ws/2';
   const call = o.fetch ?? fetch;
-  const attempts = o.attempts ?? 4;
+  // Lidarr is asked next when this fails, so there is no point in trying for long.
+  const attempts = o.attempts ?? 2;
   // MusicBrainz allows one call per second per address.
   const take = createLimiter(1, o.gapMs ?? 1100, 30_000);
   const cached = createCache<unknown>(24 * 3600_000, 5000);
@@ -34,7 +35,7 @@ export function createMusicBrainz(o: MusicBrainzOptions = {}) {
         try {
           const res = await call(base + path, {
             headers: { 'user-agent': 'Encorr/0.0.1 (self-hosted music request app)', accept: 'application/json' },
-            signal: AbortSignal.timeout(15_000),
+            signal: AbortSignal.timeout(8_000),
           });
           if (res.ok) return await res.json();
           problem = `MusicBrainz answered ${res.status}`;

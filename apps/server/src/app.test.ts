@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { artworkPath } from './artwork.ts';
 import { BusyError } from './metadata/limit.ts';
-import { emptyResult, sameSite, testApp } from './testing.ts';
+import { fakeDeezer, sameSite, testApp } from './testing.ts';
 
 test('every route refuses visitors unless it is on the public list', async () => {
   const webDir = mkdtempSync(join(tmpdir(), 'encorr-web-'));
@@ -43,15 +43,15 @@ test('changes from other sites are refused', async () => {
 
 test('search validates input, limits each person and reports busy safely', async () => {
   let busy = false;
-  const t = await testApp({ services: { match: async () => ({ status: 'not_found' }), search: async () => { if (busy) throw new BusyError('secret detail'); return emptyResult; } } });
+  const t = await testApp({ deezer: fakeDeezer(Object.fromEntries(['artists', 'albums', 'tracks'].map((k) => [k, async () => { if (busy) throw new BusyError('secret detail'); return []; }]))) });
   await t.addUser('a@x.io');
   await t.addUser('b@x.io');
   const headers = await t.as('a@x.io');
   const get = (url: string, h = headers) => t.app.inject({ url, headers: h });
-  for (const url of [`/api/search?q=${'a'.repeat(6000)}`, '/api/search?q=a&q=b', '/api/search?q=a&limit=9999', '/api/albums/x/match', '/api/albums/-1/match']) {
+  for (const url of [`/api/search?q=${'a'.repeat(6000)}`, '/api/search?q=a&q=b', '/api/search?q=a&limit=9999']) {
     expect((await get(url)).statusCode).toBe(400);
   }
-  expect((await get('/api/search?q=daft')).json()).toEqual(emptyResult);
+  expect((await get('/api/search?q=daft')).json()).toMatchObject({ top: null, artists: [] });
   busy = true;
   const res = await get('/api/search?q=daft');
   expect(res.statusCode).toBe(503);
@@ -61,6 +61,13 @@ test('search validates input, limits each person and reports busy safely', async
   for (let i = 0; i < 60; i++) last = (await get('/api/search?q=a')).statusCode;
   expect(last).toBe(429);
   expect((await get('/api/search?q=a', await t.as('b@x.io'))).statusCode).toBe(200);
+});
+
+test('album and artist addresses must hold a real number', async () => {
+  const t = await testApp();
+  await t.addUser('a@x.io');
+  const headers = await t.as('a@x.io');
+  for (const url of ['/api/albums/x', '/api/albums/-1', '/api/artists/1.5']) expect((await t.app.inject({ url, headers })).statusCode).toBe(404);
 });
 
 test('security headers are set, and HTTPS is only promised when used', async () => {

@@ -37,7 +37,7 @@ describe('deezer', () => {
 describe('musicbrainz', () => {
   test('retries when busy, then gives up as busy', async () => {
     let n = 0;
-    const ok = createMusicBrainz({ gapMs: 1, retryMs: 1, fetch: async () => (++n < 3 ? json({}, 503) : json({ 'release-groups': [] })) });
+    const ok = createMusicBrainz({ gapMs: 1, retryMs: 1, attempts: 3, fetch: async () => (++n < 3 ? json({}, 503) : json({ 'release-groups': [] })) });
     expect(await ok.byName('a', 'b')).toEqual([]);
     expect(n).toBe(3);
     const down = createMusicBrainz({ gapMs: 1, retryMs: 1, fetch: async () => json({}, 503) });

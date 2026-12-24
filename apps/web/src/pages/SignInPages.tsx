@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent, ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { api } from '../api.ts';
 import { Logo } from '../App.tsx';
 import { Field, Problem } from '../ui.tsx';
 
-function EntryForm({ title, intro, path, action, children }: { title: string; intro: string; path: string; action: string; children: ReactNode }) {
+function EntryForm({ title, intro, path, action, next, children }: { title: string; intro: string; path: string; action: string; next?: string; children: ReactNode }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const send = useMutation({
     mutationFn: (body: unknown) => api(path, { method: 'POST', body }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['status'] }),
+    onSuccess: () => { if (next) navigate(next, { replace: true }); return client.invalidateQueries({ queryKey: ['status'] }); },
   });
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -35,7 +37,7 @@ export const LoginPage = () => (
 );
 
 export const SetupPage = () => (
-  <EntryForm title="Set up Encorr" intro="Create the admin account. The setup code is in the Encorr log, so only someone with access to the server can do this." path="/setup" action="Create admin account">
+  <EntryForm title="Set up Encorr" intro="Create the admin account. The setup code is in the Encorr log, so only someone with access to the server can do this." path="/setup" action="Create admin account" next="/settings">
     <Field label="Setup code" name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX" required autoFocus />
     <Field label="Your name" name="name" autoComplete="name" maxLength={80} required />
     <Field label="Email" name="email" type="email" autoComplete="username" required />

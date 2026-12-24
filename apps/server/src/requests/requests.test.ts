@@ -1,0 +1,262 @@
+import { describe, expect, test } from 'vitest';
+import { openDb } from '../db.ts';
+import { fakeLidarr } from '../lidarr/fake.ts';
+import { createLidarrSettings, type Defaults } from '../lidarr/settings.ts';
+import { BusyError } from '../metadata/limit.ts';
+import type { MusicBrainz } from '../metadata/musicbrainz.ts';
+import { createSecrets } from '../secrets.ts';
+import { fakeDeezer, testApp } from '../testing.ts';
+import { createLibrary } from './library.ts';
+import { createRequests, type NewRequest } from './store.ts';
+import { createWorker } from './worker.ts';
+
+const URL_ = 'http://lidarr:8686';
+const defaults: Defaults = { qualityProfileId: 1, metadataProfileId: 1, rootFolder: '/music', tagIds: [1], monitorNewItems: 'none', searchOnAdd: true, tagRequester: false };
+const MINUTE = 60_000;
+
+function setup(o: { connect?: boolean; defaults?: Partial<Defaults> } = {}) {
+  let t = 1_800_000_000_000;
+  const db = openDb(':memory:');
+  db.exec("INSERT INTO user(email,name,role,created_at) VALUES('a','Ana María','admin',0),('b','Bo','user',0)");
+  const lidarr = fakeLidarr();
+  const settings = createLidarrSettings(db, createSecrets(Buffer.alloc(32, 1)), lidarr.fetch);
+  if (o.connect !== false) settings.save(URL_, 'good-key', { ...defaults, ...o.defaults });
+  const requests = createRequests(db, () => t);
+  const mb = { mode: 'ok' as 'ok' | 'busy' | 'none' };
+  const names: Record<string, [string, string]> = { 1: ['rain', 'In Rainbows'], 2: ['kida', 'Kid A'] };
+  const musicBrainz: MusicBrainz = {
+    byBarcode: async (upc) => {
+      if (mb.mode === 'busy') throw new BusyError('busy');
+      const n = names[upc.at(-1)!];
+      return n && mb.mode === 'ok' ? [{ mbid: n[0], title: n[1], artist: 'Radiohead', artistMbid: 'rh', type: 'Album', secondary: [] }] : [];
+    },
+    byName: async () => [],
+  };
+  const library = createLibrary();
+  const worker = createWorker({ requests, settings, library, deezer: fakeDeezer(), musicBrainz, now: () => t });
+  const ask = (c: Partial<NewRequest> = {}, user = 1) => requests.create(user, { kind: 'album', deezerId: 1, title: 'x', artist: 'y', image: '', monitor: 'album', options: {}, approved: true, ...c }).request.id;
+  return { lidarr, settings, requests, library, worker, mb, ask, db, pass: (ms: number) => { t += ms; } };
+}
+
+describe('sending an album', () => {
+  test('monitors that album only, with the chosen defaults, then follows it to the end', async () => {
+    const s = setup();
+    const id = s.ask();
+    await s.worker.sendDue();
+    expect(s.lidarr.monitored()).toEqual(['In Rainbows']);
+    expect(s.lidarr.artists[0]).toMatchObject({ monitored: true, monitorNewItems: 'none', qualityProfileId: 1, rootFolderPath: '/music', tags: [1] });
+    expect(s.requests.get(id)).toMatchObject({ status: 'sent', mbid: 'rain', title: 'In Rainbows', artist: 'Radiohead' });
+    await s.worker.checkActive();
+    await s.worker.checkActive();
+    const album = s.lidarr.albums[0]!;
+    expect(s.lidarr.commands).toEqual([{ name: 'AlbumSearch', albumIds: [album.id] }]);
+    s.lidarr.queue = [{ albumId: album.id, artistId: album.artistId }];
+    await s.worker.checkActive();
+    expect(s.requests.get(id)!.status).toBe('downloading');
+    s.lidarr.queue = [];
+    s.lidarr.finish('In Rainbows', 50);
+    await s.worker.checkActive();
+    expect(s.requests.get(id)!.status).toBe('partial');
+    s.lidarr.finish('In Rainbows');
+    await s.worker.checkActive();
+    expect(s.requests.get(id)!.status).toBe('available');
+  });
+  test('an album Lidarr already lists is switched on, and the artist keeps its own settings', async () => {
+    const s = setup({ defaults: { qualityProfileId: 2 } });
+    s.lidarr.seed(true, ['Kid A']);
+    s.ask();
+    await s.worker.sendDue();
+    expect(s.lidarr.monitored()).toEqual(['In Rainbows', 'Kid A']);
+    expect(s.lidarr.artists[0]!.qualityProfileId).toBe(1);
+    expect(s.lidarr.calls).toEqual(['PUT album/monitor']);
+  });
+  test("waking a switched-off artist does not wake the artist's other albums", async () => {
+    const s = setup();
+    s.lidarr.seed(false, ['Kid A', 'OK Computer']);
+    s.ask();
+    await s.worker.sendDue();
+    expect(s.lidarr.artists[0]).toMatchObject({ monitored: true, monitorNewItems: 'none' });
+    expect(s.lidarr.monitored()).toEqual(['In Rainbows']);
+  });
+  test('options on the request win over the defaults, and the requester can be tagged', async () => {
+    const s = setup({ defaults: { tagRequester: true } });
+    s.ask({ options: { qualityProfileId: 2, tagIds: [] } });
+    await s.worker.sendDue();
+    expect(s.lidarr.artists[0]).toMatchObject({ qualityProfileId: 2, tags: [2] });
+    expect(s.lidarr.tags[1]).toEqual({ id: 2, label: 'encorr-ana-maria' });
+  });
+  test('no search when that is switched off', async () => {
+    const s = setup({ defaults: { searchOnAdd: false } });
+    s.ask();
+    await s.worker.sendDue();
+    await s.worker.checkActive();
+    expect(s.lidarr.commands).toEqual([]);
+  });
+});
+
+describe('when things go wrong', () => {
+  test('Lidarr down: waits longer each time, then succeeds', async () => {
+    const s = setup();
+    const id = s.ask();
+    s.lidarr.down = true;
+    await s.worker.sendDue();
+    expect(s.requests.get(id)).toMatchObject({ status: 'approved', attempts: 1 });
+    expect(s.requests.get(id)!.note).toContain('Waiting for Lidarr');
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.attempts).toBe(1);
+    s.pass(MINUTE);
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.attempts).toBe(2);
+    s.lidarr.down = false;
+    s.pass(2 * MINUTE);
+    await s.worker.sendDue();
+    expect(s.requests.get(id)).toMatchObject({ status: 'sent', note: '' });
+  });
+  test('gives up after a week', async () => {
+    const s = setup();
+    const id = s.ask();
+    s.lidarr.down = true;
+    s.pass(8 * 24 * 60 * MINUTE);
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.status).toBe('failed');
+  });
+  test('MusicBrainz busy: Lidarr is asked instead, and otherwise it waits', async () => {
+    const s = setup();
+    s.mb.mode = 'busy';
+    const found = s.ask();
+    const unknown = s.ask({ deezerId: 3 });
+    await s.worker.sendDue();
+    expect(s.requests.get(found)!.status).toBe('sent');
+    expect(s.requests.get(unknown)).toMatchObject({ status: 'approved', attempts: 1 });
+  });
+  test('no match anywhere needs a person', async () => {
+    const s = setup();
+    s.mb.mode = 'none';
+    const id = s.ask({ deezerId: 3 });
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.status).toBe('needs_match');
+    expect(s.lidarr.albums).toEqual([]);
+  });
+  test('Lidarr not connected, or a default was deleted: waits without counting, and wakes on saving', async () => {
+    const s = setup({ connect: false });
+    const id = s.ask();
+    await s.worker.sendDue();
+    expect(s.requests.get(id)).toMatchObject({ status: 'approved', attempts: 0, note: 'Waiting for an admin to connect Lidarr.' });
+    s.settings.save(URL_, 'good-key', { ...defaults, qualityProfileId: 99 });
+    s.requests.wake();
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.note).toContain('quality profile no longer exists');
+    expect(s.lidarr.albums).toEqual([]);
+    s.settings.save(URL_, 'good-key', defaults);
+    s.requests.wake();
+    await s.worker.sendDue();
+    expect(s.requests.get(id)!.status).toBe('sent');
+  });
+  test('removed from Lidarr later: it can be requested again', async () => {
+    const s = setup();
+    const id = s.ask();
+    await s.worker.sendDue();
+    s.lidarr.finish('In Rainbows');
+    await s.worker.checkActive();
+    s.lidarr.albums = [];
+    await s.worker.scanLibrary();
+    expect(s.requests.get(id)!.status).toBe('failed');
+    expect(s.ask()).not.toBe(id);
+  });
+});
+
+describe('whole artists', () => {
+  test('all albums', async () => {
+    const s = setup();
+    const id = s.ask({ kind: 'artist', deezerId: 9, title: 'Radiohead', monitor: 'all' });
+    await s.worker.sendDue();
+    expect(s.lidarr.monitored()).toHaveLength(3);
+    expect(s.requests.get(id)).toMatchObject({ status: 'sent', mbid: 'rh' });
+  });
+  test('future only leaves existing albums alone', async () => {
+    const s = setup();
+    s.lidarr.seed(false, ['Kid A']);
+    const id = s.ask({ kind: 'artist', deezerId: 9, title: 'Radiohead', monitor: 'future' });
+    await s.worker.sendDue();
+    expect(s.lidarr.monitored()).toEqual([]);
+    expect(s.lidarr.artists[0]).toMatchObject({ monitored: true, monitorNewItems: 'new' });
+    expect(s.requests.get(id)!.status).toBe('available');
+  });
+});
+
+describe('through the web address', () => {
+  const lidarrBody = { url: `${URL_}/`, key: 'good-key', defaults };
+  async function app() {
+    const lidarr = fakeLidarr();
+    const t = await testApp({ lidarrFetch: lidarr.fetch });
+    for (const [e, r] of [['admin@x.io', 'admin'], ['boss@x.io', 'manager'], ['a@x.io', 'user'], ['b@x.io', 'user']] as const) await t.addUser(e, r);
+    const go = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+      t.app.inject({ method, url, headers: await t.as(who), ...(payload ? { payload } : {}) });
+    return { ...t, lidarr, go };
+  }
+  test('settings are for admins, show real options, and never reveal the key', async () => {
+    const t = await app();
+    for (const [m, u] of [['GET', ''], ['PUT', ''], ['POST', '/test']] as const) expect((await t.go('boss@x.io', m, `/api/settings/lidarr${u}`, m === 'GET' ? undefined : {})).statusCode).toBe(403);
+    const tried = await t.go('admin@x.io', 'POST', '/api/settings/lidarr/test', lidarrBody);
+    expect(tried.json().options).toMatchObject({ qualityProfiles: [{ name: 'Any' }, { name: 'Lossless' }], metadataProfiles: [{ name: 'Standard', types: ['Album'] }], rootFolders: [{ path: '/music', qualityProfileId: 2, tagIds: [1] }], tags: [{ label: 'family' }] });
+    expect((await t.go('admin@x.io', 'POST', '/api/settings/lidarr/test', { ...lidarrBody, key: 'bad' })).json().error).toContain('API key');
+    expect((await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', lidarrBody)).statusCode).toBe(200);
+    const shown = await t.go('admin@x.io', 'GET', '/api/settings/lidarr');
+    expect(shown.json().saved.url).toBe(URL_);
+    expect(shown.body).not.toContain('good-key');
+    expect(JSON.stringify(t.db.prepare('SELECT * FROM setting').all())).not.toContain('good-key');
+    t.lidarr.quality = [{ id: 2, name: 'Lossless' }];
+    expect((await t.go('admin@x.io', 'GET', '/api/settings/lidarr')).json().problems[0]).toContain('quality profile');
+  });
+  test('the saved key is not sent to a new address', async () => {
+    const t = await app();
+    await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', lidarrBody);
+    const moved = { ...lidarrBody, url: 'http://evil.test', key: undefined };
+    expect((await t.go('admin@x.io', 'POST', '/api/settings/lidarr/test', moved)).statusCode).toBe(422);
+    expect((await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', moved)).statusCode).toBe(422);
+    expect((await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', { ...lidarrBody, key: undefined })).statusCode).toBe(200);
+    for (const url of ['file:///etc/passwd', 'http://u:p@x', 'nope']) expect((await t.go('admin@x.io', 'POST', '/api/settings/lidarr/test', { url, key: 'k' })).statusCode).toBe(400);
+  });
+  test('members wait for approval, share a request, and see only their own', async () => {
+    const t = await app();
+    const first = await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 });
+    expect(first.json()).toMatchObject({ joined: false, request: { status: 'pending', title: 'In Rainbows', requestedBy: [], mine: true } });
+    expect((await t.go('b@x.io', 'GET', '/api/requests')).json().requests).toEqual([]);
+    expect((await t.go('b@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).json().joined).toBe(true);
+    expect((await t.go('boss@x.io', 'GET', '/api/requests')).json().requests[0].requestedBy).toEqual(['a@x.io', 'b@x.io']);
+    const id = first.json().request.id;
+    expect((await t.go('a@x.io', 'DELETE', `/api/requests/${id}`)).statusCode).toBe(200);
+    expect((await t.go('a@x.io', 'DELETE', `/api/requests/${id}`)).statusCode).toBe(404);
+    expect((await t.go('b@x.io', 'GET', '/api/requests')).json().requests).toHaveLength(1);
+    expect((await t.go('boss@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).json().request.status).toBe('approved');
+    expect((await t.go('b@x.io', 'GET', '/api/albums/1')).json()).toMatchObject({ status: 'requested', tracks: [{ title: '15 Step', seconds: 237 }] });
+  });
+  test('members cannot choose options, see server notes, retry or match', async () => {
+    const t = await app();
+    expect((await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1, options: { qualityProfileId: 2 } })).statusCode).toBe(403);
+    expect((await t.go('a@x.io', 'GET', '/api/request-options')).statusCode).toBe(403);
+    const id = (await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).json().request.id;
+    t.requests.update(id, { status: 'needs_match', note: 'http://10.0.0.5 is down' });
+    expect((await t.go('a@x.io', 'GET', '/api/requests')).body).not.toContain('10.0.0.5');
+    expect((await t.go('a@x.io', 'POST', `/api/requests/${id}/retry`)).statusCode).toBe(403);
+    expect((await t.go('a@x.io', 'POST', `/api/requests/${id}/match`, { link: 'x' })).statusCode).toBe(403);
+  });
+  test('available albums cannot be requested, and search shows what is there', async () => {
+    const t = await app();
+    t.library.load([{ id: 1, title: 'In Rainbows', foreignAlbumId: 'rain', artistId: 1, monitored: true, statistics: { trackFileCount: 10, totalTrackCount: 10, percentOfTracks: 100 }, artist: { artistName: 'Radiohead', foreignArtistId: 'rh' } }]);
+    expect((await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).statusCode).toBe(409);
+    expect((await t.go('a@x.io', 'GET', '/api/search?q=in%20rainbows')).json().albums[0].status).toBe('available');
+    expect((await t.go('a@x.io', 'GET', '/api/artists/9')).json().albums.map((a: { status: string }) => a.status)).toEqual(['available', null]);
+  });
+  test('a pasted link must be a release group Lidarr knows', async () => {
+    const t = await app();
+    await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', lidarrBody);
+    const id = (await t.go('admin@x.io', 'POST', '/api/requests', { kind: 'album', id: 3 })).json().request.id;
+    t.requests.update(id, { status: 'needs_match' });
+    const mbid = '6e335887-60ba-38f0-95af-fae7774336bf';
+    const match = (link: string) => t.go('boss@x.io', 'POST', `/api/requests/${id}/match`, { link });
+    expect((await match(`https://musicbrainz.org/release/${mbid}`)).statusCode).toBe(400);
+    expect((await match('hello')).statusCode).toBe(400);
+    expect((await match(`https://musicbrainz.org/release-group/${mbid}`)).statusCode).toBe(422);
+  });
+});

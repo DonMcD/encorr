@@ -73,9 +73,9 @@ docker/            Dockerfile, example compose file
 - **Lidarr down, or album not known to it yet:** the request stays queued with "Waiting for Lidarr" and retries with increasing delays. After 7 days it's marked failed and the admin is told.
 - **Restarts:** sending is safe to repeat. Encorr checks whether the album is already in Lidarr before adding it.
 - **Sync:** poll the queue every minute while requests are active, and scan the full library every 15 minutes.
-- **Metadata profiles:** warn if the chosen Lidarr profile would exclude the requested type, such as a single or EP.
+- **Metadata profiles:** no warning is needed for single albums. Testing showed that Lidarr keeps a requested single even when the profile excludes singles. The profile does decide what a whole-artist request adds.
 
-I'll check exact `addOptions` values, the album search command and history fields against a real Lidarr container; I've only confirmed the add-album fields from its source.
+Confirmed against Lidarr 3.1.6: see `docs/superpowers/plans/2026-12-24-stage-3-core-loop.md`.
 
 ### Lidarr settings and defaults
 
@@ -89,7 +89,7 @@ The admin enters Lidarr's address and API key and presses **Test connection**. E
 | Tags | Tags added to requested artists, plus an optional tag naming the requester |
 
 These choices are fixed options in Lidarr rather than lists to pull, so Encorr offers them directly:
-- **Which albums to monitor** for an artist request: all, future, missing, first, latest or none. Album requests always monitor only the requested album.
+- **Which albums to monitor** for an artist request: all albums or new releases only. Album requests always monitor only the requested album.
 - **Whether to monitor new releases** by that artist later.
 - **Whether to search immediately** after adding (on by default).
 
@@ -104,7 +104,7 @@ These choices are fixed options in Lidarr rather than lists to pull, so Encorr o
 - Encorr only reads these settings. Creating or editing profiles stays in Lidarr. The one exception is creating the requester tag, if that option is turned on.
 - Ordinary users never see folder paths or Lidarr's address.
 
-Reads use `/api/v1/qualityprofile`, `/metadataprofile`, `/rootfolder` and `/tag`. I'll confirm the exact fields and monitoring values against a real Lidarr container.
+Reads use `/api/v1/qualityprofile`, `/metadataprofile`, `/rootfolder` and `/tag`. Confirmed against Lidarr 3.1.6.
 
 ## Accounts and security
 

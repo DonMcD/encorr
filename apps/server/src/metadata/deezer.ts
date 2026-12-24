@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BusyError, createCache, createLimiter } from './limit.ts';
+import { BusyError, NotFoundError, createCache, createLimiter } from './limit.ts';
 
 const Artist = z.object({ id: z.number(), name: z.string(), picture_medium: z.string().optional(), nb_fan: z.number().default(0) });
 const ArtistRef = z.object({ id: z.number(), name: z.string() });
@@ -8,10 +8,15 @@ const Track = z.object({
   id: z.number(), title: z.string(), rank: z.number().default(0), artist: ArtistRef,
   album: z.object({ id: z.number(), title: z.string(), cover_medium: z.string().nullish() }),
 });
-const AlbumDetail = Album.extend({ upc: z.string().default(''), release_date: z.string().default('') });
+const AlbumDetail = Album.extend({
+  upc: z.string().default(''), release_date: z.string().default(''),
+  tracks: z.object({ data: z.array(z.object({ id: z.number(), title: z.string(), duration: z.number().default(0) })).default([]) }).default({ data: [] }),
+});
+const ArtistAlbum = Album.omit({ artist: true }).extend({ release_date: z.string().default(''), fans: z.number().default(0) });
 export type DeezerArtist = z.infer<typeof Artist>;
 export type DeezerAlbum = z.infer<typeof Album>;
 export type DeezerTrack = z.infer<typeof Track>;
+export type DeezerArtistAlbum = z.infer<typeof ArtistAlbum>;
 export type DeezerAlbumDetail = z.infer<typeof AlbumDetail>;
 
 export interface ClientOptions { baseUrl?: string; fetch?: typeof fetch }
@@ -38,20 +43,24 @@ export function createDeezer(o: ClientOptions = {}) {
       const body = (await res.json()) as { error?: { code?: number; message?: string } };
       // Deezer reports errors inside a normal reply. Codes 4 and 700 mean over the limit and too busy.
       if (body.error?.code === 4 || body.error?.code === 700) throw new BusyError(`Deezer: ${body.error.message}`);
+      if (body.error?.code === 800) throw new NotFoundError('Deezer has no such item');
       if (body.error) throw new Error(`Deezer: ${body.error.message}`);
       return body;
     });
   }
-  async function find<T>(kind: string, q: string, limit: number, item: z.ZodType<T>): Promise<T[]> {
-    const body = z.object({ data: z.array(z.unknown()).default([]) }).parse(await get(`/search/${kind}?${new URLSearchParams({ q, limit: String(limit) })}`));
-    // One odd entry should not lose the rest.
-    return body.data.flatMap((d) => { const r = item.safeParse(d); return r.success ? [r.data] : []; });
+  // One odd entry should not lose the rest.
+  function list<T>(body: unknown, item: z.ZodType<T>): T[] {
+    return z.object({ data: z.array(z.unknown()).default([]) }).parse(body).data.flatMap((d) => { const r = item.safeParse(d); return r.success ? [r.data] : []; });
   }
+  const find = async <T>(kind: string, q: string, limit: number, item: z.ZodType<T>) =>
+    list(await get(`/search/${kind}?${new URLSearchParams({ q, limit: String(limit) })}`), item);
   return {
     artists: (q: string, limit = 25) => find('artist', q, limit, Artist),
     albums: (q: string, limit = 25) => find('album', q, limit, Album),
     tracks: (q: string, limit = 25) => find('track', q, limit, Track),
     album: async (id: number): Promise<DeezerAlbumDetail> => AlbumDetail.parse(await get(`/album/${id}`)),
+    artist: async (id: number): Promise<DeezerArtist> => Artist.parse(await get(`/artist/${id}`)),
+    artistAlbums: async (id: number): Promise<DeezerArtistAlbum[]> => list(await get(`/artist/${id}/albums?limit=200`), ArtistAlbum),
   };
 }
 export type Deezer = ReturnType<typeof createDeezer>;

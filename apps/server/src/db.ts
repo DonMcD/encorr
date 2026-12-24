@@ -33,6 +33,35 @@ const MIGRATIONS = [
      ip TEXT NOT NULL
    ) STRICT;
    CREATE INDEX audit_at ON audit(at);`,
+  `CREATE TABLE request(
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL CHECK(kind IN ('album','artist')),
+     status TEXT NOT NULL,
+     deezer_id INTEGER NOT NULL,
+     mbid TEXT,
+     artist_mbid TEXT,
+     title TEXT NOT NULL,
+     artist TEXT NOT NULL,
+     image TEXT NOT NULL,
+     monitor TEXT NOT NULL,
+     options TEXT NOT NULL,
+     note TEXT NOT NULL DEFAULT '',
+     searched INTEGER NOT NULL DEFAULT 0,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_try_at INTEGER NOT NULL DEFAULT 0,
+     sent_at INTEGER,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE UNIQUE INDEX request_open ON request(kind, deezer_id) WHERE status NOT IN ('declined','failed');
+   CREATE INDEX request_status ON request(status, next_try_at);
+   CREATE TABLE request_user(
+     request_id INTEGER NOT NULL REFERENCES request(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+     at INTEGER NOT NULL,
+     PRIMARY KEY(request_id, user_id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX request_user_user ON request_user(user_id);`,
 ];
 
 export type Db = DatabaseSync;

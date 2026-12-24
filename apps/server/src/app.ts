@@ -8,24 +8,29 @@ import { z } from 'zod';
 import { registerArtwork } from './artwork.ts';
 import { registerAuth, type AuthOptions } from './auth/routes.ts';
 import { createThrottle } from './auth/throttle.ts';
-import { BusyError } from './metadata/limit.ts';
-import type { MatchResult } from './metadata/match.ts';
-import type { SearchResult } from './search/search.ts';
+import { registerLidarrSettings } from './lidarr/routes.ts';
+import type { LidarrSettings } from './lidarr/settings.ts';
+import type { Deezer } from './metadata/deezer.ts';
+import { BusyError, NotFoundError } from './metadata/limit.ts';
+import type { Library } from './requests/library.ts';
+import { addStatuses, registerRequests } from './requests/routes.ts';
+import type { Requests } from './requests/store.ts';
+import { search } from './search/search.ts';
 
 const Query = z.object({ q: z.string().max(5000).default(''), limit: z.coerce.number().int().min(1).max(25).default(10) });
-const Id = z.object({ id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
-
-export interface Services {
-  search(q: string, limit: number): Promise<SearchResult>;
-  match(deezerAlbumId: number): Promise<MatchResult>;
-}
 export interface AppRoute { method: string; url: string; config: FastifyContextConfig | undefined }
 declare module 'fastify' {
   /** Every registered route, so a test can prove that none is open by accident. */
   interface FastifyInstance { routeList: AppRoute[] }
 }
 export interface AppOptions extends AuthOptions {
-  services: Services;
+  deezer: Deezer;
+  settings: LidarrSettings;
+  requests: Requests;
+  library: Library;
+  /** Called when there may be new work: a request was made or the settings changed. */
+  onChange?: () => void;
+  onLidarrSaved?: () => void;
   trustProxy?: string[];
   /** Folder with the built web app. */
   webDir?: string;
@@ -54,6 +59,7 @@ export async function createApp(o: AppOptions) {
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, _req, reply) => {
     if (error instanceof BusyError) return reply.code(503).header('retry-after', '3').send({ error: 'Music search is busy. Try again in a few seconds.' });
+    if (error instanceof NotFoundError) return reply.code(404).send({ error: 'That was not found.' });
     if (error.statusCode && error.statusCode < 500) return reply.code(error.statusCode).send({ error: 'That request is not valid.' });
     console.error(error);
     return reply.code(500).send({ error: 'Something went wrong.' });
@@ -61,6 +67,9 @@ export async function createApp(o: AppOptions) {
 
   registerAuth(app, o);
   registerArtwork(app, o.fetch);
+  const onChange = o.onChange ?? (() => {});
+  registerLidarrSettings(app, { settings: o.settings, store: o.store, onSaved: () => { o.requests.wake(); o.onLidarrSaved?.(); onChange(); } });
+  registerRequests(app, { ...o, onChange });
 
   const searches = createThrottle(60, 60_000);
   app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }));
@@ -70,12 +79,7 @@ export async function createApp(o: AppOptions) {
     // Deezer's limit is shared by the whole server, so one person cannot use it all.
     const wait = searches.hit(String(req.session!.user.id));
     if (wait) return reply.code(429).header('retry-after', wait).send({ error: `You are searching very quickly. Try again in ${wait} seconds.` });
-    return o.services.search(query.data.q, query.data.limit);
-  });
-  app.get('/api/albums/:id/match', async (req, reply) => {
-    const params = Id.safeParse(req.params);
-    if (!params.success) return reply.code(400).send({ error: 'That album is not valid.' });
-    return o.services.match(params.data.id);
+    return addStatuses(await search(o.deezer, query.data.q, query.data.limit), o.requests, o.library);
   });
   o.extend?.(app);
 

@@ -1,34 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Music, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api, type SearchItem, type SearchResult } from '../api.ts';
+import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { Problem } from '../ui.tsx';
 
-const TYPES: Record<string, string> = { ep: 'EP', single: 'Single', compile: 'Compilation' };
 const detail = (i: SearchItem) =>
   i.kind === 'artist' ? 'Artist' : i.kind === 'song' ? `${i.artist} · on ${i.albumTitle}` : `${i.artist} · ${TYPES[i.type] ?? 'Album'}`;
 
-function Card({ item }: { item: SearchItem }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <li className="min-w-0">
-      <div className={`grid aspect-square place-items-center overflow-hidden bg-gray-800 ring-1 ring-gray-700 ${item.kind === 'artist' ? 'rounded-full' : 'rounded-xl'}`}>
-        {item.image && !broken
-          ? <img src={item.image} alt="" loading="lazy" className="size-full object-cover" onError={() => setBroken(true)} />
-          : <Music size={40} className="text-gray-500" aria-hidden />}
-      </div>
-      <p className={`mt-2 line-clamp-2 font-semibold wrap-anywhere ${item.kind === 'artist' ? 'text-center' : ''}`}>{item.title}</p>
-      <p className={`line-clamp-2 text-sm text-gray-400 wrap-anywhere ${item.kind === 'artist' ? 'text-center' : ''}`}>{detail(item)}</p>
-    </li>
-  );
-}
-
-const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
-
 function Section({ title, items }: { title: string; items: SearchItem[] }) {
   if (!items.length) return null;
-  return <section className="mt-8"><h2 className="mb-4 text-xl font-bold">{title}</h2><ul className={GRID}>{items.map((i) => <Card key={i.id} item={i} />)}</ul></section>;
+  return <section className="mt-8"><h2 className="mb-4 text-xl font-bold">{title}</h2><ul className={GRID}>{items.map((i) => <MusicCard key={i.id} to={i.kind === 'artist' ? `/artist/${i.id}` : `/album/${i.albumId}`} title={i.title} detail={detail(i)} image={i.image} round={i.kind === 'artist'} status={i.status} />)}</ul></section>;
 }
 
 export function SearchPage() {
@@ -57,7 +40,7 @@ export function SearchPage() {
   }, []);
 
   const results = useQuery({
-    queryKey: ['search', q], enabled: q !== '', placeholderData: keepPreviousData, staleTime: 5 * 60_000,
+    queryKey: ['search', q], enabled: q !== '', placeholderData: keepPreviousData, staleTime: 60_000,
     queryFn: ({ signal }) => api<SearchResult>(`/search?${new URLSearchParams({ q, limit: '12' })}`, { signal }),
   });
   const r = q && !results.isError ? results.data : undefined;
