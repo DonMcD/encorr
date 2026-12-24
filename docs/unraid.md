@@ -2,15 +2,7 @@
 
 ## Install
 
-Do this once, in Unraid's own terminal (the **>_** button at the top right).
-
-1. Sign in to Docker Hub, because the image is private. Use an access token with **Read-only** access as the password:
-
-   ```sh
-   docker login -u smokingquack
-   ```
-
-2. Add the Encorr template and its icon:
+1. Add the Encorr template and its icon. Do this once, in Unraid's own terminal (the **>_** button at the top right):
 
    ```sh
    docker pull smokingquack/encorr:latest
@@ -19,9 +11,9 @@ Do this once, in Unraid's own terminal (the **>_** button at the top right).
    docker run --rm smokingquack/encorr:latest cat apps/web/dist/icon-512.png > /var/lib/docker/unraid/images/Encorr-icon.png
    ```
 
-3. Open the **Docker** tab, press **Add Container**, and choose **Encorr** under **Template**. Check the port and the app data folder, then press **Apply**.
-4. Click the Encorr icon, choose **Logs**, and copy the setup code.
-5. Click the icon again, choose **WebUI**, and create the admin account.
+2. Open the **Docker** tab, press **Add Container**, and choose **Encorr** under **Template**. Check the port and the app data folder, then press **Apply**.
+3. Click the Encorr icon, choose **Logs**, and copy the setup code.
+4. Click the icon again, choose **WebUI**, and create the admin account.
 
 ## Connect Lidarr
 
@@ -43,7 +35,7 @@ Never forward Encorr's port on your router. Put it behind a reverse proxy with H
 
 ## Update
 
-The Docker tab shows when an update is ready. Unraid forgets the Docker Hub sign-in when the server restarts, so run `docker login -u smokingquack` again if an update cannot be downloaded or shows as not available.
+The Docker tab shows when an update is ready.
 
 ## Back up
 

@@ -9,7 +9,7 @@ Search for music and request it through Lidarr, in the style of Seer. People sea
 
 ## Run it with Docker
 
-The image is `smokingquack/encorr` on Docker Hub, for Intel/AMD and ARM. While it is private, run `docker login -u smokingquack` first.
+The image is `smokingquack/encorr` on Docker Hub, for Intel/AMD and ARM.
 
 ```sh
 docker compose -f docker/compose.example.yml up -d
