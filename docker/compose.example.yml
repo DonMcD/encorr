@@ -1,0 +1,21 @@
+services:
+  encorr:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    container_name: encorr
+    restart: unless-stopped
+    ports:
+      # This computer only. Put an HTTPS reverse proxy in front before opening it to the internet.
+      - "127.0.0.1:5056:5056"
+    environment:
+      # The address people will use, such as https://encorr.example.com
+      PUBLIC_URL: ""
+      # Address of your reverse proxy, such as 172.18.0.2. Leave empty if there is none.
+      TRUST_PROXY: ""
+    volumes:
+      - encorr-config:/config
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  encorr-config:

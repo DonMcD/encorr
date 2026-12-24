@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-gray-900 text-gray-100 antialiased; min-height: 100dvh; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-indigo-400; }
+  button { cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+}
+@layer components {
+  .field { @apply min-h-11 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 text-base text-gray-100 placeholder:text-gray-400; }
+  .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 font-semibold text-white transition-colors hover:bg-indigo-500 disabled:cursor-default disabled:opacity-60; }
+  .button-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-medium text-gray-100 transition-colors hover:bg-gray-800 disabled:opacity-60; }
+  .panel { @apply rounded-xl border border-gray-700 bg-gray-800/50 p-5; }
+}

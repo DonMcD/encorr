@@ -1,0 +1,146 @@
+import { randomInt, timingSafeEqual } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { hashPassword, verifyPassword } from './passwords.ts';
+import type { Role, Session, Store } from './store.ts';
+import { addressKey, createThrottle } from './throttle.ts';
+
+declare module 'fastify' {
+  interface FastifyRequest { session: Session | null }
+  interface FastifyContextConfig {
+    /** Reachable without signing in. Everything else needs a session. */
+    public?: boolean;
+    /** Roles allowed in. Leave out to allow anyone signed in. */
+    roles?: Role[];
+  }
+}
+
+const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
+const NewPassword = z.string().min(10, 'Use at least 10 characters for the password.').max(200, 'Use at most 200 characters for the password.');
+const Setup = z.object({ code: z.string().max(50), name: z.string().trim().min(1, 'Enter your name.').max(80), email: Email, password: NewPassword });
+const Login = z.object({ email: z.string().trim().toLowerCase().max(254), password: z.string().max(200) });
+const ChangePassword = z.object({ current: z.string().max(200), password: NewPassword });
+
+/** No letters or digits that are easy to mix up when copying from a log. */
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function createSetupCode(): string {
+  const chars = Array.from({ length: 12 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+  return chars.replace(/(.{4})(?=.)/g, '$1-');
+}
+const plainCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+function sameCode(a: string, b: string): boolean {
+  const [x, y] = [Buffer.from(plainCode(a)), Buffer.from(plainCode(b))];
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export interface AuthOptions { store: Store; publicUrl: URL | null; setupCode: string }
+
+export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode }: AuthOptions) {
+  const isSecure = (req: FastifyRequest) => publicUrl?.protocol === 'https:' || req.protocol === 'https';
+  // The __Host- prefix makes browsers refuse the cookie unless it is secure and tied to this exact site.
+  const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr' : 'encorr');
+  const cookieOptions = (req: FastifyRequest) => ({ path: '/', httpOnly: true, sameSite: 'lax' as const, secure: isSecure(req) });
+
+  function signIn(req: FastifyRequest, reply: FastifyReply, userId: number) {
+    const token = store.createSession(userId, req.ip, req.headers['user-agent'] ?? '');
+    reply.setCookie(cookieName(req), token, { ...cookieOptions(req), maxAge: 180 * 86_400 });
+  }
+
+  app.decorateRequest('session', null);
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !fromThisSite(req, publicUrl)) {
+      return reply.code(403).send({ error: 'This request came from another site.' });
+    }
+    const token = req.cookies[cookieName(req)];
+    req.session = token ? store.useSession(token) : null;
+    if (req.is404 || req.routeOptions.config.public) return;
+    if (!req.session) return reply.code(401).send({ error: 'Sign in to continue.' });
+    const { roles } = req.routeOptions.config;
+    if (roles && !roles.includes(req.session.user.role)) return reply.code(403).send({ error: 'Your account does not allow this.' });
+  });
+
+  const invalid = (reply: FastifyReply, error: z.ZodError) => reply.code(400).send({ error: error.issues[0]?.message ?? 'Check what you entered.' });
+  const slowDown = (reply: FastifyReply, wait: number) => {
+    const minutes = Math.ceil(wait / 60);
+    return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+  };
+  const QUARTER = 15 * 60_000;
+  const perAddress = createThrottle(20, QUARTER);
+  const perAccountAddress = createThrottle(8, QUARTER);
+  const perAccount = createThrottle(50, QUARTER);
+  const setupPerAddress = createThrottle(10, QUARTER);
+  const passwordChanges = createThrottle(10, QUARTER);
+
+  app.get('/api/status', { config: { public: true } }, async (req) => ({ setupNeeded: !store.hasUsers(), user: req.session?.user ?? null }));
+
+  app.post('/api/setup', { config: { public: true } }, async (req, reply) => {
+    if (store.hasUsers()) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
+    const wait = setupPerAddress.hit(addressKey(req.ip));
+    if (wait) return slowDown(reply, wait);
+    const body = Setup.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    if (!sameCode(body.data.code, setupCode)) return reply.code(403).send({ error: 'That setup code is not right. Copy it from the Encorr log.' });
+    const { name, email, password } = body.data;
+    const user = store.createFirstAdmin({ name, email, passwordHash: await hashPassword(password) });
+    if (!user) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
+    store.audit('setup', req.ip, user.id);
+    signIn(req, reply, user.id);
+    return { user };
+  });
+
+  app.post('/api/auth/login', { config: { public: true } }, async (req, reply) => {
+    const body = Login.safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'Enter your email and password.' });
+    const { email, password } = body.data;
+    const address = addressKey(req.ip);
+    const wait = perAddress.hit(address) || perAccountAddress.hit(`${email}|${address}`) || perAccount.hit(email);
+    if (wait) return slowDown(reply, wait);
+    const found = store.findLogin(email);
+    if (!(await verifyPassword(password, found?.passwordHash ?? null)) || !found) {
+      store.audit('login_failed', req.ip, found?.user.id ?? null);
+      return reply.code(401).send({ error: 'That email or password is not right.' });
+    }
+    perAccountAddress.clear(`${email}|${address}`);
+    store.audit('login', req.ip, found.user.id);
+    signIn(req, reply, found.user.id);
+    return { user: found.user };
+  });
+
+  app.post('/api/auth/logout', async (req, reply) => {
+    store.endSession(req.session!.user.id, req.session!.id);
+    reply.clearCookie(cookieName(req), cookieOptions(req));
+    return { ok: true };
+  });
+
+  app.post('/api/me/password', async (req, reply) => {
+    const { user, id } = req.session!;
+    const wait = passwordChanges.hit(String(user.id));
+    if (wait) return slowDown(reply, wait);
+    const body = ChangePassword.safeParse(req.body);
+    if (!body.success) return invalid(reply, body.error);
+    if (!(await verifyPassword(body.data.current, store.passwordHash(user.id)))) return reply.code(403).send({ error: 'Your current password is not right.' });
+    store.setPassword(user.id, await hashPassword(body.data.password), id);
+    store.audit('password_changed', req.ip, user.id);
+    return { ok: true };
+  });
+
+  app.get('/api/me/sessions', async (req) => {
+    const { user, id } = req.session!;
+    return { sessions: store.listSessions(user.id).map((s) => ({ ...s, current: s.id === id })) };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/me/sessions/:id', async (req, reply) => {
+    if (!store.endSession(req.session!.user.id, req.params.id)) return reply.code(404).send({ error: 'That device is already signed out.' });
+    return { ok: true };
+  });
+}
+
+/** Browsers always say where a change came from. Requests that do not say are refused. */
+function fromThisSite(req: FastifyRequest, publicUrl: URL | null): boolean {
+  const site = req.headers['sec-fetch-site'];
+  if (site !== undefined) return site === 'same-origin';
+  const { origin } = req.headers;
+  if (!origin || !URL.canParse(origin)) return false;
+  return origin === publicUrl?.origin || new URL(origin).host === req.headers.host;
+}

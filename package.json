@@ -1,0 +1,26 @@
+{
+  "name": "encorr",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.7"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:server": "node --watch apps/server/src/index.ts",
+    "dev:web": "npm run dev -w @encorr/web",
+    "build": "npm run build -w @encorr/web",
+    "start": "node apps/server/src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && npm run typecheck -w @encorr/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
