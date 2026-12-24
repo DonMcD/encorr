@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { NavLink, useParams } from 'react-router';
 import { api, type Defaults, type LidarrOptions, type LidarrState } from '../api.ts';
 import { Check, Field, PageState, Problem, Select } from '../ui.tsx';
+import { ActivityLog } from './ActivityLog.tsx';
+import { NotificationSettings } from './NotificationSettings.tsx';
 
 const space = (bytes: number | null) => (bytes === null ? '' : ` (${Math.round(bytes / 1e9).toLocaleString()} GB free)`);
 
@@ -75,14 +78,29 @@ function LidarrForm({ state }: { state: LidarrState }) {
   );
 }
 
-export function SettingsPage() {
+function LidarrSettings() {
   const q = useQuery({ queryKey: ['lidarr'], queryFn: () => api<LidarrState>('/settings/lidarr') });
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   return (
-    <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <header><h1 className="text-2xl font-bold">Lidarr settings</h1>{!q.data.saved && <p className="mt-1 text-gray-300">Connect Lidarr so requests can be downloaded.</p>}</header>
+    <>
+      {!q.data.saved && <p className="text-gray-300">Connect Lidarr so requests can be downloaded.</p>}
       {q.data.problems.length > 0 && <Problem error={new Error(`${q.data.problems.join(' ')} Requests will wait until this is fixed.`)} />}
       <LidarrForm state={q.data} />
+    </>
+  );
+}
+
+const SECTIONS = [{ to: '/settings', label: 'Lidarr' }, { to: '/settings/notifications', label: 'Notifications' }, { to: '/settings/activity', label: 'Activity' }];
+
+export function SettingsPage() {
+  const { section } = useParams();
+  return (
+    <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
+      <h1 className="text-2xl font-bold">Settings</h1>
+      <nav aria-label="Settings" className="flex border-b border-gray-700">
+        {SECTIONS.map(({ to, label }) => <NavLink key={to} to={to} end className={({ isActive }) => `-mb-px flex min-h-11 items-center border-b-2 px-3 font-medium sm:px-4 ${isActive ? 'border-indigo-400 text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
+      </nav>
+      {!section ? <LidarrSettings /> : section === 'notifications' ? <NotificationSettings /> : section === 'activity' ? <ActivityLog /> : <p className="text-gray-300">That page does not exist.</p>}
     </div>
   );
 }

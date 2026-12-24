@@ -16,9 +16,10 @@ declare module 'fastify' {
   }
 }
 
-const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
-const NewPassword = z.string().min(10, 'Use at least 10 characters for the password.').max(200, 'Use at most 200 characters for the password.');
-const Setup = z.object({ code: z.string().max(50), name: z.string().trim().min(1, 'Enter your name.').max(80), email: Email, password: NewPassword });
+export const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
+export const NewPassword = z.string().min(10, 'Use at least 10 characters for the password.').max(200, 'Use at most 200 characters for the password.');
+export const PersonName = z.string().trim().min(1, 'Enter your name.').max(80);
+const Setup = z.object({ code: z.string().max(50), name: PersonName, email: Email, password: NewPassword });
 const Login = z.object({ email: z.string().trim().toLowerCase().max(254), password: z.string().max(200) });
 const ChangePassword = z.object({ current: z.string().max(200), password: NewPassword });
 
@@ -33,6 +34,12 @@ function sameCode(a: string, b: string): boolean {
   const [x, y] = [Buffer.from(plainCode(a)), Buffer.from(plainCode(b))];
   return x.length === y.length && timingSafeEqual(x, y);
 }
+
+export const invalid = (reply: FastifyReply, error: z.ZodError) => reply.code(400).send({ error: error.issues[0]?.message ?? 'Check what you entered.' });
+export const slowDown = (reply: FastifyReply, wait: number) => {
+  const minutes = Math.ceil(wait / 60);
+  return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+};
 
 export interface AuthOptions { store: Store; publicUrl: URL | null; setupCode: string }
 
@@ -61,11 +68,6 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
     if (roles && !roles.includes(req.session.user.role)) return reply.code(403).send({ error: 'Your account does not allow this.' });
   });
 
-  const invalid = (reply: FastifyReply, error: z.ZodError) => reply.code(400).send({ error: error.issues[0]?.message ?? 'Check what you entered.' });
-  const slowDown = (reply: FastifyReply, wait: number) => {
-    const minutes = Math.ceil(wait / 60);
-    return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
-  };
   const QUARTER = 15 * 60_000;
   const perAddress = createThrottle(20, QUARTER);
   const perAccountAddress = createThrottle(8, QUARTER);
@@ -135,6 +137,8 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
     if (!store.endSession(req.session!.user.id, req.params.id)) return reply.code(404).send({ error: 'That device is already signed out.' });
     return { ok: true };
   });
+
+  return { signIn };
 }
 
 /** Browsers always say where a change came from. Requests that do not say are refused. */

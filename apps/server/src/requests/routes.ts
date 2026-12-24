@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { artworkPath } from '../artwork.ts';
 import type {} from '../auth/routes.ts';
@@ -7,16 +7,20 @@ import { createThrottle } from '../auth/throttle.ts';
 import { LidarrError } from '../lidarr/client.ts';
 import { Overrides, type LidarrSettings } from '../lidarr/settings.ts';
 import type { Deezer } from '../metadata/deezer.ts';
+import type { Notifier } from '../notifications/notify.ts';
+import type { People } from '../people/store.ts';
 import type { SearchResult } from '../search/search.ts';
 import { requestState, type ItemStatus, type Library } from './library.ts';
-import type { MusicRequest, Requests } from './store.ts';
+import { LimitError, type MusicRequest, type Requests } from './store.ts';
 
 const Id = z.object({ id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 const Create = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('album'), id: Id.shape.id, options: Overrides.default({}) }),
   z.object({ kind: z.literal('artist'), id: Id.shape.id, monitor: z.enum(['all', 'future']), options: Overrides.default({}) }),
 ]);
-const List = z.object({ before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(50).default(20) });
+const List = z.object({ before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(50).default(20), waiting: z.literal('1').optional() });
+const Approve = z.object({ options: Overrides.optional() });
+const Decline = z.object({ reason: z.string().trim().max(300).default('') });
 const MBID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 const Match = z.object({ link: z.string().max(500) });
 
@@ -29,7 +33,7 @@ export interface ArtistPageData { id: number; name: string; image: string; statu
 /** Folder and profile choices are left out: people see what they asked for, not how the server is set up. */
 export type RequestView = Pick<MusicRequest, 'id' | 'kind' | 'status' | 'deezerId' | 'title' | 'artist' | 'image' | 'monitor' | 'note' | 'createdAt'> & { requestedBy: string[]; mine: boolean };
 
-export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; onChange: () => void }
+export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; onChange: () => void }
 
 /** Adds what is already owned or requested to search results. */
 export function addStatuses(r: SearchResult, requests: Requests, library: Library) {
@@ -42,7 +46,8 @@ export function addStatuses(r: SearchResult, requests: Requests, library: Librar
   return { ...r, top: r.top && add(r.top), artists: r.artists.map(add), albums: r.albums.map(add), songs: r.songs.map(add) };
 }
 
-export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, onChange }: RequestRouteOptions) {
+export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, onChange }: RequestRouteOptions) {
+  const tell = (event: Parameters<Notifier['add']>[0], id: number) => { const r = requests.get(id); if (r) { notifier.add(event, r); void notifier.flush(); } };
   const canManage = (role: string) => role === 'admin' || role === 'manager';
   const view = (r: MusicRequest, me: { id: number; role: string }): RequestView => ({
     id: r.id, kind: r.kind, status: r.status, deezerId: r.deezerId, title: r.title, artist: r.artist, image: r.image, monitor: r.monitor, createdAt: r.createdAt,
@@ -97,10 +102,20 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
       const a = await deezer.artist(body.data.id);
       item = { title: a.name, artist: a.name, image: artworkPath(a.picture_medium) };
     }
-    const { request, joined } = requests.create(user.id, {
-      kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options, approved: manage,
-    });
-    store.audit('request', req.ip, user.id, { request: request.id, joined });
+    const rules = people.rules(user.id);
+    const approved = manage || rules.autoApprove === 'all' || (rules.autoApprove === 'albums' && body.data.kind === 'album');
+    let made: ReturnType<Requests['create']>;
+    try {
+      made = requests.create(user.id, {
+        kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options, approved,
+      }, manage || rules.limitCount === null ? null : { count: rules.limitCount, days: rules.limitDays });
+    } catch (e) {
+      if (e instanceof LimitError) return reply.code(429).send({ error: `You have reached your limit of ${rules.limitCount} request${rules.limitCount === 1 ? '' : 's'} every ${rules.limitDays} day${rules.limitDays === 1 ? '' : 's'}.` });
+      throw e;
+    }
+    const { request, joined } = made;
+    if (!joined && !approved) tell('pending', request.id);
+    store.audit('request', req.ip, user.id, { title: request.title, joined });
     onChange();
     return { request: view(request, user), joined };
   });
@@ -109,7 +124,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     const { user } = req.session!;
     const q = List.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'That page is not valid.' });
-    const rows = requests.list({ ...(canManage(user.role) ? {} : { userId: user.id }), ...(q.data.before ? { before: q.data.before } : {}), limit: q.data.limit + 1 });
+    const rows = requests.list({ ...(canManage(user.role) ? {} : { userId: user.id }), ...(q.data.before ? { before: q.data.before } : {}), ...(q.data.waiting ? { waiting: true } : {}), limit: q.data.limit + 1 });
     return { requests: rows.slice(0, q.data.limit).map((r) => view(r, user)), next: rows.length > q.data.limit ? rows[q.data.limit - 1]!.id : null };
   });
 
@@ -122,11 +137,35 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     if (canManage(user.role)) requests.remove(r.id);
     else if (['pending', 'approved', 'needs_match'].includes(r.status)) requests.withdraw(r.id, user.id);
     else return reply.code(409).send({ error: 'This has already been sent, so it cannot be cancelled.' });
-    store.audit('request_removed', req.ip, user.id, { request: r.id });
+    store.audit('request_removed', req.ip, user.id, { title: r.title });
     return { ok: true };
   });
 
+  /** What the signed-in person may still ask for, shown before they confirm. */
+  app.get('/api/me/requests', async (req) => {
+    const { user } = req.session!;
+    const { autoApprove, limitCount, limitDays } = people.rules(user.id);
+    if (canManage(user.role)) return { autoApprove: 'all', limit: null, waiting: requests.waiting() };
+    return { autoApprove, limit: limitCount === null ? null : { count: limitCount, days: limitDays, left: Math.max(0, limitCount - requests.recent(user.id, limitDays)) }, waiting: 0 };
+  });
+
   const manager = { config: { roles: ['admin' as const, 'manager' as const] } };
+  const decide = (status: 'approved' | 'declined') => async (req: FastifyRequest, reply: FastifyReply) => {
+    const p = Id.safeParse(req.params);
+    const r = p.success ? requests.get(p.data.id) : null;
+    if (!r) return reply.code(404).send({ error: 'That request does not exist.' });
+    const body = status === 'approved' ? Approve.safeParse(req.body ?? {}) : Decline.safeParse(req.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: 'That is not valid.' });
+    const change = 'reason' in body.data ? { note: body.data.reason } : body.data.options ? { options: body.data.options } : {};
+    if (!requests.decide(r.id, status, change)) return reply.code(409).send({ error: 'Someone has already decided this request.' });
+    store.audit(status === 'approved' ? 'request_approved' : 'request_declined', req.ip, req.session!.user.id, { title: r.title });
+    tell(status, r.id);
+    onChange();
+    return { ok: true };
+  };
+  app.post('/api/requests/:id/approve', manager, decide('approved'));
+  app.post('/api/requests/:id/decline', manager, decide('declined'));
+
   app.post('/api/requests/:id/retry', manager, async (req, reply) => {
     const p = Id.safeParse(req.params);
     const r = p.success ? requests.get(p.data.id) : null;

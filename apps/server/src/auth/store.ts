@@ -57,6 +57,13 @@ export function createStore(db: Db, now: () => number = Date.now) {
       });
     },
 
+    /** After a reset link: signs the person out everywhere. */
+    replacePassword(userId: number, passwordHash: string) {
+      db.prepare('UPDATE user SET password_hash=? WHERE id=?').run(passwordHash, userId);
+      db.prepare('DELETE FROM session WHERE user_id=?').run(userId);
+    },
+    emailTaken: (email: string) => !!db.prepare('SELECT 1 FROM user WHERE email=?').get(email),
+
     /** Returns the token for the cookie. Only its hash is saved. */
     createSession(userId: number, ip: string, userAgent: string): string {
       const token = randomBytes(32).toString('base64url');

@@ -4,6 +4,8 @@ import { createStore, type Role } from './auth/store.ts';
 import { openDb } from './db.ts';
 import { createLidarrSettings } from './lidarr/settings.ts';
 import type { Deezer } from './metadata/deezer.ts';
+import { createNotifier } from './notifications/notify.ts';
+import { createPeople } from './people/store.ts';
 import { createLibrary } from './requests/library.ts';
 import { createRequests } from './requests/store.ts';
 import { createSecrets } from './secrets.ts';
@@ -20,15 +22,17 @@ export const fakeDeezer = (o: Partial<Deezer> = {}): Deezer => {
 };
 export const sameSite = { 'sec-fetch-site': 'same-origin' };
 
-export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fetch } = {}) {
+export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fetch; notifyFetch?: typeof fetch } = {}) {
   const db = openDb(':memory:');
   const store = createStore(db);
   const settings = createLidarrSettings(db, createSecrets(Buffer.alloc(32, 7)), o.lidarrFetch);
   const requests = createRequests(db);
   const library = createLibrary();
+  const people = createPeople(db);
+  const notifier = createNotifier({ db, secrets: createSecrets(Buffer.alloc(32, 7)), publicUrl: null, ...(o.notifyFetch ? { fetch: o.notifyFetch } : {}) });
   const app = await createApp({
     store, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null,
-    deezer: fakeDeezer(), settings, requests, library,
+    deezer: fakeDeezer(), settings, requests, library, people, notifier,
     ...o,
   });
   const addUser = async (email: string, role: Role = 'user') => store.createUser({ email, name: email, role, passwordHash: await hashPassword(PASSWORD) });
@@ -38,5 +42,5 @@ export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fe
     const c = (await login(email)).cookies[0]!;
     return { ...sameSite, cookie: `${c.name}=${c.value}` };
   };
-  return { app, db, store, settings, requests, library, addUser, login, as };
+  return { app, db, store, settings, requests, library, people, notifier, addUser, login, as };
 }

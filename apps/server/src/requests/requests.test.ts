@@ -4,10 +4,11 @@ import { fakeLidarr } from '../lidarr/fake.ts';
 import { createLidarrSettings, type Defaults } from '../lidarr/settings.ts';
 import { BusyError } from '../metadata/limit.ts';
 import type { MusicBrainz } from '../metadata/musicbrainz.ts';
+import { createPeople } from '../people/store.ts';
 import { createSecrets } from '../secrets.ts';
 import { fakeDeezer, testApp } from '../testing.ts';
 import { createLibrary } from './library.ts';
-import { createRequests, type NewRequest } from './store.ts';
+import { createRequests, LimitError, type NewRequest } from './store.ts';
 import { createWorker } from './worker.ts';
 
 const URL_ = 'http://lidarr:8686';
@@ -33,9 +34,12 @@ function setup(o: { connect?: boolean; defaults?: Partial<Defaults> } = {}) {
     byName: async () => [],
   };
   const library = createLibrary();
-  const worker = createWorker({ requests, settings, library, deezer: fakeDeezer(), musicBrainz, now: () => t });
+  const people = createPeople(db);
+  const told: string[] = [];
+  const notifier = { add: (event: string, r: { title: string }) => { told.push(`${event}: ${r.title}`); }, flush: async () => {} };
+  const worker = createWorker({ requests, settings, library, deezer: fakeDeezer(), musicBrainz, people, notifier, now: () => t });
   const ask = (c: Partial<NewRequest> = {}, user = 1) => requests.create(user, { kind: 'album', deezerId: 1, title: 'x', artist: 'y', image: '', monitor: 'album', options: {}, approved: true, ...c }).request.id;
-  return { lidarr, settings, requests, library, worker, mb, ask, db, pass: (ms: number) => { t += ms; } };
+  return { lidarr, settings, requests, library, worker, mb, ask, db, people, told, pass: (ms: number) => { t += ms; } };
 }
 
 describe('sending an album', () => {
@@ -184,13 +188,57 @@ describe('whole artists', () => {
   });
 });
 
+describe('people and notifications', () => {
+  test("options apply in order: the request, the person's own, then everyone's", async () => {
+    const s = setup();
+    s.people.update(2, { options: { qualityProfileId: 2, tagIds: [] } });
+    s.ask({}, 2);
+    await s.worker.sendDue();
+    expect(s.lidarr.artists[0]).toMatchObject({ qualityProfileId: 2, metadataProfileId: 1, tags: [] });
+    const other = setup();
+    other.people.update(2, { options: { qualityProfileId: 2 } });
+    other.ask({ options: { qualityProfileId: 1 } }, 2);
+    await other.worker.sendDue();
+    expect(other.lidarr.artists[0]).toMatchObject({ qualityProfileId: 1 });
+  });
+  test('tells people once when music arrives, and when something needs help', async () => {
+    const s = setup();
+    s.ask();
+    await s.worker.sendDue();
+    s.lidarr.finish('In Rainbows');
+    await s.worker.checkActive();
+    await s.worker.checkActive();
+    s.mb.mode = 'none';
+    s.ask({ deezerId: 3, title: 'Obscure Tape' });
+    await s.worker.sendDue();
+    expect(s.told).toEqual(['available: In Rainbows', 'problem: Obscure Tape']);
+  });
+  test('limits count recent requests that are still wanted', () => {
+    const s = setup();
+    const limit = { count: 2, days: 7 };
+    const ask = (deezerId: number) => s.requests.create(2, { kind: 'album', deezerId, title: 'x', artist: 'y', image: '', monitor: 'album', options: {}, approved: false }, limit);
+    const first = ask(1).request.id;
+    ask(2);
+    expect(() => ask(3)).toThrow(LimitError);
+    expect(ask(1).joined).toBe(true);
+    s.requests.decide(first, 'declined', {});
+    ask(3);
+    expect(() => ask(4)).toThrow(LimitError);
+    s.pass(7 * 24 * 60 * MINUTE);
+    ask(4);
+    s.ask({ deezerId: 5 }, 1);
+    ask(5);
+    expect(() => ask(6)).toThrow(LimitError);
+  });
+});
+
 describe('through the web address', () => {
   const lidarrBody = { url: `${URL_}/`, key: 'good-key', defaults };
   async function app() {
     const lidarr = fakeLidarr();
     const t = await testApp({ lidarrFetch: lidarr.fetch });
     for (const [e, r] of [['admin@x.io', 'admin'], ['boss@x.io', 'manager'], ['a@x.io', 'user'], ['b@x.io', 'user']] as const) await t.addUser(e, r);
-    const go = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: object) =>
+    const go = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
       t.app.inject({ method, url, headers: await t.as(who), ...(payload ? { payload } : {}) });
     return { ...t, lidarr, go };
   }
@@ -258,5 +306,47 @@ describe('through the web address', () => {
     expect((await match(`https://musicbrainz.org/release/${mbid}`)).statusCode).toBe(400);
     expect((await match('hello')).statusCode).toBe(400);
     expect((await match(`https://musicbrainz.org/release-group/${mbid}`)).statusCode).toBe(422);
+  });
+  test('waiting requests are approved or declined once, by a manager', async () => {
+    const t = await app();
+    const ask = async (id: number) => (await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id })).json().request.id as number;
+    const [one, two] = [await ask(1), await ask(2)];
+    expect((await t.go('a@x.io', 'POST', `/api/requests/${one}/approve`)).statusCode).toBe(403);
+    expect((await t.go('a@x.io', 'POST', `/api/requests/${two}/decline`, {})).statusCode).toBe(403);
+    expect((await t.go('boss@x.io', 'GET', '/api/me/requests')).json()).toEqual({ autoApprove: 'all', limit: null, waiting: 2 });
+    expect((await t.go('boss@x.io', 'POST', `/api/requests/${one}/approve`, { options: { qualityProfileId: 2 } })).statusCode).toBe(200);
+    expect(t.requests.get(one)).toMatchObject({ status: 'approved', options: { qualityProfileId: 2 } });
+    expect((await t.go('admin@x.io', 'POST', `/api/requests/${one}/decline`, {})).statusCode).toBe(409);
+    expect((await t.go('boss@x.io', 'GET', '/api/requests?waiting=1')).json().requests.map((r: { id: number }) => r.id)).toEqual([two]);
+    await t.go('boss@x.io', 'POST', `/api/requests/${two}/decline`, { reason: 'We have the deluxe one.' });
+    expect((await t.go('a@x.io', 'GET', '/api/requests')).json().requests[0]).toMatchObject({ status: 'declined', note: 'We have the deluxe one.' });
+    expect(await ask(2)).not.toBe(two);
+  });
+  test('auto-approve covers albums, or everything', async () => {
+    const t = await app();
+    const id = t.store.findLogin('a@x.io')!.user.id;
+    const status = async (payload: object) => (await t.go('a@x.io', 'POST', '/api/requests', payload)).json().request.status;
+    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { autoApprove: 'albums' });
+    expect(await status({ kind: 'album', id: 1 })).toBe('approved');
+    expect(await status({ kind: 'artist', id: 9, monitor: 'all' })).toBe('pending');
+    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { autoApprove: 'all' });
+    expect(await status({ kind: 'artist', id: 9, monitor: 'all' })).toBe('approved');
+  });
+  test('limits hold against double clicks, are shown, and skip managers', async () => {
+    const t = await app();
+    for (const e of ['a@x.io', 'boss@x.io']) await t.go('admin@x.io', 'PATCH', `/api/people/${t.store.findLogin(e)!.user.id}`, { limitCount: 1, limitDays: 7 });
+    expect((await t.go('a@x.io', 'GET', '/api/me/requests')).json()).toEqual({ autoApprove: 'none', limit: { count: 1, days: 7, left: 1 }, waiting: 0 });
+    const codes = (await Promise.all([1, 2].map((id) => t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id })))).map((r) => r.statusCode).sort();
+    expect(codes).toEqual([200, 429]);
+    expect((await t.go('a@x.io', 'GET', '/api/me/requests')).json().limit.left).toBe(0);
+    for (const id of [1, 2]) expect((await t.go('boss@x.io', 'POST', '/api/requests', { kind: 'album', id })).statusCode).toBe(200);
+  });
+  test("a waiting request starts from that person's own defaults", async () => {
+    const t = await app();
+    await t.go('admin@x.io', 'PUT', '/api/settings/lidarr', lidarrBody);
+    await t.go('admin@x.io', 'PATCH', `/api/people/${t.store.findLogin('a@x.io')!.user.id}`, { options: { qualityProfileId: 2 } });
+    const id = (await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).json().request.id;
+    expect((await t.go('boss@x.io', 'GET', '/api/request-options')).json().defaults.qualityProfileId).toBe(1);
+    expect((await t.go('boss@x.io', 'GET', `/api/request-options?request=${id}`)).json().defaults.qualityProfileId).toBe(2);
   });
 });

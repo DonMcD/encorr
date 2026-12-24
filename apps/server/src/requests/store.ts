@@ -12,6 +12,9 @@ export interface MusicRequest {
 }
 export interface NewRequest { kind: Kind; deezerId: number; title: string; artist: string; image: string; monitor: Monitor; options: Overrides; approved: boolean }
 
+export class LimitError extends Error {}
+export interface Limit { count: number; days: number }
+
 const OPEN = "status NOT IN ('declined','failed')";
 
 export function createRequests(db: Db, now: () => number = Date.now) {
@@ -35,11 +38,18 @@ export function createRequests(db: Db, now: () => number = Date.now) {
     openStatuses: (kind: Kind): Map<number, RequestStatus> =>
       new Map(db.prepare(`SELECT deezer_id, status FROM request WHERE kind=? AND ${OPEN}`).all(kind).map((r) => [r.deezer_id as number, r.status as RequestStatus])),
 
+    /** How many requests by this person count towards their limit. */
+    recent: (userId: number, days: number): number => db.prepare(`SELECT count(*) AS n FROM request_user u JOIN request r ON r.id=u.request_id
+      WHERE u.user_id=? AND u.at>? AND r.${OPEN}`).get(userId, now() - days * 86_400_000)!.n as number,
+
     /** Saves a request. When someone has already asked for the same thing, the person joins that request. */
-    create(userId: number, r: NewRequest): { request: MusicRequest; joined: boolean } {
+    create(userId: number, r: NewRequest, limit: Limit | null = null): { request: MusicRequest; joined: boolean } {
       return transaction(db, () => {
         const t = now();
         const existing = store.open(r.kind, r.deezerId);
+        const already = existing?.requestedBy.some((p) => p.id === userId);
+        // Checked inside the transaction, so quick double clicks cannot get past it.
+        if (limit && !already && store.recent(userId, limit.days) >= limit.count) throw new LimitError();
         if (existing) {
           join.run(existing.id, userId, t);
           // Someone who can approve asking for it as well counts as approval.
@@ -53,8 +63,8 @@ export function createRequests(db: Db, now: () => number = Date.now) {
         return { request: store.get(id as number)!, joined: false };
       });
     },
-    list: (o: { userId?: number; before?: number; limit: number }) =>
-      many(`SELECT * FROM request WHERE id<? ${o.userId ? 'AND id IN (SELECT request_id FROM request_user WHERE user_id=?)' : ''} ORDER BY id DESC LIMIT ?`,
+    list: (o: { userId?: number; before?: number; limit: number; waiting?: boolean }) =>
+      many(`SELECT * FROM request WHERE id<? ${o.waiting ? "AND status='pending'" : ''} ${o.userId ? 'AND id IN (SELECT request_id FROM request_user WHERE user_id=?)' : ''} ORDER BY id DESC LIMIT ?`,
         o.before ?? Number.MAX_SAFE_INTEGER, ...(o.userId ? [o.userId] : []), o.limit),
     due: () => many("SELECT * FROM request WHERE status='approved' AND next_try_at<=? ORDER BY id LIMIT 20", now()),
     active: () => many("SELECT * FROM request WHERE status IN ('sent','downloading','partial') ORDER BY id"),
@@ -66,6 +76,11 @@ export function createRequests(db: Db, now: () => number = Date.now) {
       const values = keys.map((k) => { const v = c[k]!; return typeof v === 'boolean' ? Number(v) : (v ?? null); });
       db.prepare(`UPDATE request SET ${keys.map((k) => `${columns[k]}=?`).join(',')}, updated_at=? WHERE id=?`).run(...values, now(), id);
     },
+    waiting: () => db.prepare("SELECT count(*) AS n FROM request WHERE status='pending'").get()!.n as number,
+    /** Decides a waiting request. Returns false when someone else already has. */
+    decide: (id: number, status: 'approved' | 'declined', c: { note?: string; options?: Overrides }) =>
+      db.prepare("UPDATE request SET status=?, note=?, options=coalesce(?, options), updated_at=? WHERE id=? AND status='pending'")
+        .run(status, c.note ?? '', c.options ? JSON.stringify(c.options) : null, now(), id).changes > 0,
     /** Try waiting requests straight away, for example after the settings were fixed. */
     wake: () => { db.prepare("UPDATE request SET next_try_at=0 WHERE status='approved'").run(); },
     /** Takes one person off a request, and removes it when nobody is left. */

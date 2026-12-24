@@ -7,6 +7,8 @@ import { openDb } from './db.ts';
 import { createLidarrSettings } from './lidarr/settings.ts';
 import { createDeezer } from './metadata/deezer.ts';
 import { createMusicBrainz } from './metadata/musicbrainz.ts';
+import { createNotifier } from './notifications/notify.ts';
+import { createPeople, DAY } from './people/store.ts';
 import { createLibrary } from './requests/library.ts';
 import { createRequests } from './requests/store.ts';
 import { createWorker } from './requests/worker.ts';
@@ -18,19 +20,24 @@ const store = createStore(db);
 const setupCode = createSetupCode();
 const deezer = createDeezer();
 const musicBrainz = createMusicBrainz();
-const settings = createLidarrSettings(db, createSecrets(loadKey(config.dir)));
+const secrets = createSecrets(loadKey(config.dir));
+const settings = createLidarrSettings(db, secrets);
+const people = createPeople(db);
+const notifier = createNotifier({ db, secrets, publicUrl: config.publicUrl });
 const requests = createRequests(db);
 const library = createLibrary();
-const worker = createWorker({ requests, settings, library, deezer, musicBrainz });
+const worker = createWorker({ requests, settings, library, deezer, musicBrainz, people, notifier });
 
 const app = await createApp({
   store, setupCode, publicUrl: config.publicUrl, trustProxy: config.trustProxy,
   webDir: fileURLToPath(new URL('../../web/dist', import.meta.url)),
-  deezer, settings, requests, library,
+  deezer, settings, requests, library, people, notifier,
   onChange: () => { void worker.sendDue().then(worker.checkActive); },
   onLidarrSaved: () => { void worker.scanLibrary(); },
 });
 worker.start();
+people.tidy();
+const timers = [setInterval(() => void notifier.flush(), 15_000), setInterval(people.tidy, DAY)];
 console.log(`Encorr is running at ${await app.listen({ host: config.host, port: config.port })}`);
 if (config.publicUrl?.protocol !== 'https:') console.log('PUBLIC_URL is not an https address. Use HTTPS before opening Encorr to the internet.');
 if (!store.hasUsers()) console.log(`\n  Setup code: ${setupCode}\n  Open Encorr and enter this code to create the admin account. It changes at every restart.\n`);
@@ -38,6 +45,7 @@ if (!store.hasUsers()) console.log(`\n  Setup code: ${setupCode}\n  Open Encorr 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {
     worker.stop();
+    timers.forEach(clearInterval);
     await app.close();
     db.close();
     process.exit(0);

@@ -5,12 +5,17 @@ import { api } from '../api.ts';
 import { Logo } from '../App.tsx';
 import { Field, Problem } from '../ui.tsx';
 
-function EntryForm({ title, intro, path, action, next, children }: { title: string; intro: string; path: string; action: string; next?: string; children: ReactNode }) {
+export function EntryForm({ title, intro, path, action, next, wait, children }: { title: string; intro: string; path: string; action: string; next?: string; wait?: boolean; children: ReactNode }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const send = useMutation({
     mutationFn: (body: unknown) => api(path, { method: 'POST', body }),
-    onSuccess: () => { if (next) navigate(next, { replace: true }); return client.invalidateQueries({ queryKey: ['status'] }); },
+    onSuccess: async () => {
+      // `wait` stays on this page until the app knows who has signed in, so the sign-in page does not flash up.
+      if (next && !wait) navigate(next, { replace: true });
+      await client.invalidateQueries({ queryKey: ['status'] });
+      if (next && wait) navigate(next, { replace: true });
+    },
   });
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

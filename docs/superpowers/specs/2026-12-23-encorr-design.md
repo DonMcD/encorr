@@ -69,7 +69,7 @@ docker/            Dockerfile, example compose file
 
 - **Requesting an album:** `POST /api/v1/album` with `foreignAlbumId` and the artist's `foreignArtistId`, `qualityProfileId`, `metadataProfileId` and `rootFolderPath`. New artists are added with none of their other albums monitored.
 - **Requesting an artist:** the user picks studio albums, everything, or future releases, and sees the album count before confirming.
-- **Duplicates:** a second request for the same album attaches to the first, and everyone who asked is notified.
+- **Duplicates:** a second request for the same album attaches to the first. Notifications go to the admin's Discord or webhook and name everyone who asked. Each person sees their own status in Encorr.
 - **Lidarr down, or album not known to it yet:** the request stays queued with "Waiting for Lidarr" and retries with increasing delays. After 7 days it's marked failed and the admin is told.
 - **Restarts:** sending is safe to repeat. Encorr checks whether the album is already in Lidarr before adding it.
 - **Sync:** poll the queue every minute while requests are active, and scan the full library every 15 minutes.

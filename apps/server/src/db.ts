@@ -62,6 +62,28 @@ const MIGRATIONS = [
      PRIMARY KEY(request_id, user_id)
    ) STRICT, WITHOUT ROWID;
    CREATE INDEX request_user_user ON request_user(user_id);`,
+  `ALTER TABLE user ADD COLUMN auto_approve TEXT NOT NULL DEFAULT 'none';
+   ALTER TABLE user ADD COLUMN limit_count INTEGER;
+   ALTER TABLE user ADD COLUMN limit_days INTEGER NOT NULL DEFAULT 7;
+   ALTER TABLE user ADD COLUMN options TEXT NOT NULL DEFAULT '{}';
+   CREATE TABLE link(
+     id TEXT PRIMARY KEY,
+     token_hash BLOB NOT NULL UNIQUE,
+     kind TEXT NOT NULL CHECK(kind IN ('invite','reset')),
+     role TEXT NOT NULL,
+     note TEXT NOT NULL,
+     user_id INTEGER REFERENCES user(id) ON DELETE CASCADE,
+     created_by INTEGER REFERENCES user(id) ON DELETE CASCADE,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL
+   ) STRICT;
+   CREATE TABLE outbox(
+     id INTEGER PRIMARY KEY,
+     channel TEXT NOT NULL,
+     message TEXT NOT NULL,
+     tries INTEGER NOT NULL DEFAULT 0,
+     next_try_at INTEGER NOT NULL DEFAULT 0
+   ) STRICT;`,
 ];
 
 export type Db = DatabaseSync;

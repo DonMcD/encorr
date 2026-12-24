@@ -18,7 +18,7 @@ test('every route refuses visitors unless it is on the public list', async () =>
     const res = await app.inject({ method: r.method as 'GET', url: r.url.replaceAll(/:\w+/g, '1'), headers: sameSite });
     expect(res.statusCode, `${r.method} ${r.url}`).toBe(401);
   }
-  expect(open.filter((r) => !r.startsWith('HEAD')).sort()).toEqual(['GET /api/health', 'GET /api/status', 'POST /api/auth/login', 'POST /api/setup']);
+  expect(open.filter((r) => !r.startsWith('HEAD')).sort()).toEqual(['GET /api/health', 'GET /api/status', 'POST /api/auth/login', 'POST /api/links/check', 'POST /api/links/use', 'POST /api/setup']);
   expect(app.routeList.length).toBeGreaterThan(10);
 });
 

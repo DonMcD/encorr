@@ -2,6 +2,8 @@ import { fold } from '../../../../packages/shared/src/fold.ts';
 import { LidarrError, type AddOptions, type Lidarr } from '../lidarr/client.ts';
 import { problemsWith, type LidarrSettings } from '../lidarr/settings.ts';
 import type { Deezer } from '../metadata/deezer.ts';
+import type { Notifier } from '../notifications/notify.ts';
+import type { People } from '../people/store.ts';
 import { matchAlbum, matchArtist } from '../metadata/match.ts';
 import type { MusicBrainz } from '../metadata/musicbrainz.ts';
 import { albumState, type Library } from './library.ts';
@@ -12,13 +14,21 @@ const GIVE_UP_AFTER = 7 * 24 * 60 * MINUTE;
 const SETTLE = 10 * MINUTE;
 
 export interface WorkerOptions {
-  requests: Requests; settings: LidarrSettings; library: Library; deezer: Deezer; musicBrainz: MusicBrainz; now?: () => number;
+  requests: Requests; settings: LidarrSettings; library: Library; deezer: Deezer; musicBrainz: MusicBrainz;
+  people: Pick<People, 'options'>; notifier: Pick<Notifier, 'add' | 'flush'>; now?: () => number;
 }
 
-export function createWorker({ requests, settings, library, deezer, musicBrainz, now = Date.now }: WorkerOptions) {
+export function createWorker({ requests, settings, library, deezer, musicBrainz, people, notifier, now = Date.now }: WorkerOptions) {
+  /** Saves a new status and tells people about the ones that matter. */
+  function become(r: MusicRequest, status: MusicRequest['status'], c: Parameters<Requests['update']>[1] = {}) {
+    requests.update(r.id, { ...c, status });
+    const event = status === 'available' ? 'available' : status === 'needs_match' || status === 'failed' ? 'problem' : null;
+    const saved = event && requests.get(r.id);
+    if (saved) { notifier.add(event, saved); void notifier.flush(); }
+  }
   /** Waits longer after every failure, and gives up after a week. */
   function later(r: MusicRequest, note: string) {
-    if (now() - r.createdAt > GIVE_UP_AFTER) return requests.update(r.id, { status: 'failed', note: `Gave up after a week. ${note}` });
+    if (now() - r.createdAt > GIVE_UP_AFTER) return become(r, 'failed', { note: `Gave up after a week. ${note}` });
     requests.update(r.id, { note, attempts: r.attempts + 1, nextTryAt: now() + Math.min(MINUTE * 2 ** r.attempts, 60 * MINUTE) });
   }
   /** Waits for an admin to fix something, which does not count as a failure. */
@@ -26,7 +36,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
 
   async function addOptions(r: MusicRequest, lidarr: Lidarr): Promise<AddOptions & { searchOnAdd: boolean } | string> {
     const { defaults } = settings.get()!;
-    const chosen = { ...defaults, ...r.options };
+    const chosen = { ...defaults, ...people.options(r.requestedBy[0]?.id), ...r.options };
     const problems = problemsWith(chosen, await settings.options(MINUTE));
     if (problems.length) return `${problems.join(' ')} An admin needs to choose another in Settings.`;
     const tagIds = [...chosen.tagIds];
@@ -40,13 +50,13 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
     if (r.kind === 'artist') {
       const m = await matchArtist(deezer, musicBrainz, r.deezerId, lidarr.lookup);
       if (m.status === 'busy') { later(r, 'Finding this artist. MusicBrainz is busy, so Encorr will try again.'); return null; }
-      if (m.status !== 'matched') { requests.update(r.id, { status: 'needs_match', note: 'Encorr could not find this artist in MusicBrainz.' }); return null; }
+      if (m.status !== 'matched') { become(r, 'needs_match', { note: 'Encorr could not find this artist in MusicBrainz.' }); return null; }
       requests.update(r.id, { mbid: m.mbid, artistMbid: m.mbid });
       return { mbid: m.mbid, artistMbid: m.mbid };
     }
     const m = await matchAlbum(deezer, musicBrainz, r.deezerId, lidarr.lookup);
     if (m.status === 'busy') { later(r, 'Finding this album. MusicBrainz is busy, so Encorr will try again.'); return null; }
-    if (m.status === 'not_found') { requests.update(r.id, { status: 'needs_match', note: 'Encorr could not find this album in MusicBrainz.' }); return null; }
+    if (m.status === 'not_found') { become(r, 'needs_match', { note: 'Encorr could not find this album in MusicBrainz.' }); return null; }
     requests.update(r.id, { mbid: m.album.mbid, artistMbid: m.album.artistMbid, title: m.album.title, artist: m.album.artist });
     return m.album;
   }
@@ -110,7 +120,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
       if (!artist) return gone();
       const s = artist.statistics;
       const status = s && s.trackFileCount > 0 && s.percentOfTracks >= 100 ? 'available' : queue.artists.has(artist.id) ? 'downloading' : s && s.trackFileCount > 0 ? 'partial' : 'sent';
-      if (status !== r.status) requests.update(r.id, { status });
+      if (status !== r.status) become(r, status);
       return;
     }
     const album = await lidarr.albumByMbid(r.mbid!);
@@ -123,7 +133,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
       requests.update(r.id, { searched: true });
     }
     const status = state === 'available' ? 'available' : queue.albums.has(album.id) ? 'downloading' : state === 'partial' ? 'partial' : 'sent';
-    if (status !== r.status) requests.update(r.id, { status });
+    if (status !== r.status) become(r, status);
   }
 
   /** Runs `work` alone: a slow round is never joined by a second one. */

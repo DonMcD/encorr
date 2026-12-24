@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { api, type Device, type User } from '../api.ts';
+import { api, ROLES, type Device, type User } from '../api.ts';
 import { Field, Problem } from '../ui.tsx';
 
-const ROLES = { admin: 'Admin', manager: 'Manager', user: 'Member' };
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** A rough name such as "Safari on iPhone", good enough to recognise your own device. */

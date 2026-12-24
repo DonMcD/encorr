@@ -12,6 +12,10 @@ import { registerLidarrSettings } from './lidarr/routes.ts';
 import type { LidarrSettings } from './lidarr/settings.ts';
 import type { Deezer } from './metadata/deezer.ts';
 import { BusyError, NotFoundError } from './metadata/limit.ts';
+import type { Notifier } from './notifications/notify.ts';
+import { registerNotifications } from './notifications/routes.ts';
+import { registerPeople } from './people/routes.ts';
+import type { People } from './people/store.ts';
 import type { Library } from './requests/library.ts';
 import { addStatuses, registerRequests } from './requests/routes.ts';
 import type { Requests } from './requests/store.ts';
@@ -28,6 +32,8 @@ export interface AppOptions extends AuthOptions {
   settings: LidarrSettings;
   requests: Requests;
   library: Library;
+  people: People;
+  notifier: Notifier;
   /** Called when there may be new work: a request was made or the settings changed. */
   onChange?: () => void;
   onLidarrSaved?: () => void;
@@ -65,10 +71,12 @@ export async function createApp(o: AppOptions) {
     return reply.code(500).send({ error: 'Something went wrong.' });
   });
 
-  registerAuth(app, o);
+  const { signIn } = registerAuth(app, o);
+  registerPeople(app, { people: o.people, store: o.store, publicUrl: o.publicUrl, signIn });
+  registerNotifications(app, o);
   registerArtwork(app, o.fetch);
   const onChange = o.onChange ?? (() => {});
-  registerLidarrSettings(app, { settings: o.settings, store: o.store, onSaved: () => { o.requests.wake(); o.onLidarrSaved?.(); onChange(); } });
+  registerLidarrSettings(app, { settings: o.settings, store: o.store, people: o.people, requests: o.requests, onSaved: () => { o.requests.wake(); o.onLidarrSaved?.(); onChange(); } });
   registerRequests(app, { ...o, onChange });
 
   const searches = createThrottle(60, 60_000);
