@@ -6,7 +6,7 @@ import { api, type SearchItem, type SearchResult } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from '../recent.ts';
 import { Problem, useTitle } from '../ui.tsx';
-import { Discover } from './Discover.tsx';
+import { Discover, GenreLinks } from './Discover.tsx';
 
 const detail = (i: SearchItem) =>
   i.kind === 'artist' ? 'Artist' : i.kind === 'song' ? `${i.artist} · on ${i.albumTitle}` : `${i.artist} · ${TYPES[i.type] ?? 'Album'}`;
@@ -92,15 +92,15 @@ export function SearchPage({ userId }: { userId: number }) {
       <div className="sticky top-0 z-10 -mx-4 bg-gray-900/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur md:-mx-8 md:px-8">
         <h1 className="sr-only">Search music</h1>
         <label className="relative block">
-          <span className="sr-only">Search artists, albums and songs</span>
+          <span className="sr-only">Search artists, albums, songs and genres</span>
           <Search size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" aria-hidden />
           <input ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') remember(); else onArrow(e); }} enterKeyHint="search" maxLength={200} autoComplete="off" autoFocus={HAS_KEYBOARD}
-            placeholder="Search artists, albums and songs" className="min-h-12 w-full rounded-full border border-gray-600 bg-gray-800 pr-4 pl-12 text-base placeholder:text-gray-400" />
+            placeholder="Artists, albums, songs or genres" className="min-h-12 w-full rounded-full border border-gray-600 bg-gray-800 pr-4 pl-12 text-base placeholder:text-gray-400" />
         </label>
       </div>
       <div aria-live="polite" className="text-gray-300">
         {q && results.isPending && <p className="pt-16 text-center">Searching…</p>}
-        {r && !r.top && <p className="pt-16 text-center">Nothing found for “{q}”. Check the spelling, or try just the artist’s name.</p>}
+        {r && !r.top && !r.genres.length && <p className="pt-16 text-center">Nothing found for “{q}”. Check the spelling, or try just the artist’s name.</p>}
         {r?.partial && <p className="pt-4">Search is busy, so some results are missing.</p>}
       </div>
       {q && results.isError && <div className="mx-auto max-w-md space-y-4 pt-16"><Problem error={results.error} /><button type="button" className="button-quiet w-full" onClick={() => results.refetch()}>Try again</button></div>}
@@ -113,7 +113,8 @@ export function SearchPage({ userId }: { userId: number }) {
       )}
       {!q && <Discover />}
       {/* Opening a result is what shows that a search was useful. */}
-      <div ref={found} onKeyDown={onArrow} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) remember(); }} className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{sections && order.map((k) => sections[k])}</div>
+      <div ref={found} onKeyDown={onArrow} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) remember(); }} className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{!!r?.genres.length && <section className="mt-6"><h2 className="mb-3 text-xl font-bold">Genres</h2><GenreLinks genres={r.genres} /></section>}
+        {sections && order.map((k) => sections[k])}</div>
     </>
   );
 }

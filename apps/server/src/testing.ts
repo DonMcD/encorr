@@ -4,6 +4,7 @@ import { ADMINS, MANAGERS, MEMBERS } from './auth/permissions.ts';
 import { createStore } from './auth/store.ts';
 import { openDb } from './db.ts';
 import type { FreshRelease } from './discover/discover.ts';
+import { createGenres } from './discover/genres.ts';
 import { createIdentities } from './sign-in/identities.ts';
 import { createOidc } from './sign-in/oidc.ts';
 import { createPlex } from './sign-in/plex.ts';
@@ -42,6 +43,7 @@ export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fe
   const app = await createApp({
     store, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null,
     deezer: fakeDeezer(), settings, requests, library, people, notifier,
+    genres: createGenres({ musicBrainz: { genres: async () => ['shoegaze', 'hip hop', 'jazz', 'jazz fusion', 'free jazz', 'black metal'], artistsTagged: async () => [{ id: 'rh', name: 'Radiohead', votes: 5, topVotes: 5 }] }, deezer: o.deezer ?? fakeDeezer(), fetch: async () => Response.json([{ artist_mbid: 'rh', total_user_count: 9 }]) }),
     db, identities, plex, oidc, fresh: async () => o.releases ?? [],
     ...o,
   });

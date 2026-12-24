@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, type DiscoverData, type GenreData, type ItemStatus, type RequestList } from '../api.ts';
+import { api, type DiscoverData, type GenreData, type GenreLink, type ItemStatus, type RequestList } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { PageState, Problem, useTitle } from '../ui.tsx';
 
@@ -28,6 +28,10 @@ const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} t
 const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
 const shown = (s: RequestList['requests'][number]['status']): ItemStatus => (s === 'approved' || s === 'sent' || s === 'needs_match' ? 'requested' : s === 'declined' || s === 'failed' ? null : s);
 
+export function GenreLinks({ genres }: { genres: GenreLink[] }) {
+  return <ul className="flex flex-wrap gap-3">{genres.map((g) => <li key={g.id}><Link to={`/genre/${encodeURIComponent(g.id)}`} className="button-quiet">{g.name}</Link></li>)}</ul>;
+}
+
 export function Discover() {
   const stale = { staleTime: 5 * 60_000 };
   const home = useQuery({ queryKey: ['discover'], queryFn: () => api<DiscoverData & { genres: { id: number; name: string }[] }>('/discover'), ...stale });
@@ -41,7 +45,7 @@ export function Discover() {
         {/* Left out when there is nothing to show, because the rest of the page still works. */}
         {!fresh.isError && fresh.data?.albums.length !== 0 && <Row title="New releases">{fresh.data ? albumCards(fresh.data.albums) : <Waiting />}</Row>}
         <Row title="Popular artists">{home.data ? artistCards(home.data.artists) : <Waiting />}</Row>
-        {home.data && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Genres</h2><ul className="flex flex-wrap gap-3">{home.data.genres.map((g) => <li key={g.id}><Link to={`/genre/${g.id}`} className="button-quiet">{g.name}</Link></li>)}</ul></section>}
+        {home.data && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Genres</h2><GenreLinks genres={home.data.genres} /><p className="mt-4 text-sm text-gray-400">Looking for something else? Search for any genre, such as shoegaze or bossa nova.</p></section>}
       </>}
     </>
   );
@@ -49,16 +53,17 @@ export function Discover() {
 
 export function GenrePage() {
   const { id = '' } = useParams();
-  const q = useQuery({ queryKey: ['discover', 'genre', id], queryFn: () => api<GenreData>(`/discover/genres/${id}`), staleTime: 5 * 60_000 });
+  const q = useQuery({ queryKey: ['discover', 'genre', id], queryFn: () => api<GenreData>(/^\d+$/.test(id) ? `/discover/genres/${id}` : `/discover/genre-names/${encodeURIComponent(id)}`), staleTime: 5 * 60_000 });
   useTitle(q.data?.name);
-  if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
+  if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} {...(/^\d+$/.test(id) ? {} : { loading: 'Finding music in this genre… The first time can take up to 20 seconds.' })} />;
   return (
     <>
       <Link to="/" className="mt-[max(0.75rem,env(safe-area-inset-top))] -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-gray-300 hover:text-white"><ArrowLeft size={20} aria-hidden />Discover</Link>
       <h1 className="mt-2 text-3xl font-bold">{q.data.name}</h1>
       {q.data.artists.length > 0 && <Row title="Popular artists">{artistCards(q.data.artists)}</Row>}
       {q.data.albums.length > 0 && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Popular albums</h2><ul className={GRID}>{albumCards(q.data.albums)}</ul></section>}
-      {!q.data.artists.length && !q.data.albums.length && <p className="pt-12 text-center text-gray-300">There is nothing popular here right now.</p>}
+      {!q.data.artists.length && !q.data.albums.length && <p className="pt-12 text-center text-gray-300">There is nothing here right now.</p>}
+      {q.data.credit && <p className="mt-8 text-sm text-gray-400">Artists chosen from genres on <a href="https://musicbrainz.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">MusicBrainz</a>.</p>}
     </>
   );
 }

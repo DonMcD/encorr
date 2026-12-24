@@ -2,7 +2,7 @@ import { fold } from '../../../../packages/shared/src/fold.ts';
 import { textScore } from '../search/rank.ts';
 import type { Deezer, DeezerAlbumDetail } from './deezer.ts';
 import { BusyError, NotFoundError } from './limit.ts';
-import type { AlbumMatch, MusicBrainz } from './musicbrainz.ts';
+import type { AlbumMatch, AlbumFinder } from './musicbrainz.ts';
 
 export type MatchResult =
   | { status: 'matched'; album: AlbumMatch; by: 'barcode' | 'name' | 'lidarr' }
@@ -32,7 +32,7 @@ function pickByName(album: DeezerAlbumDetail, found: AlbumMatch[]): AlbumMatch |
 }
 
 /** Finds the MusicBrainz album that Lidarr needs for an album picked from Deezer. */
-export async function matchAlbum(deezer: Deezer, mb: MusicBrainz, deezerId: number, lookup?: Lookup): Promise<MatchResult> {
+export async function matchAlbum(deezer: Deezer, mb: AlbumFinder, deezerId: number, lookup?: Lookup): Promise<MatchResult> {
   let album: DeezerAlbumDetail;
   let busy = false;
   try {
@@ -62,7 +62,7 @@ export async function matchAlbum(deezer: Deezer, mb: MusicBrainz, deezerId: numb
 }
 
 /** Finds an artist through one of their albums, which tells apart artists who share a name. */
-export async function matchArtist(deezer: Deezer, mb: MusicBrainz, artistId: number, lookup?: Lookup): Promise<{ status: 'matched'; mbid: string } | { status: 'not_found' | 'busy' }> {
+export async function matchArtist(deezer: Deezer, mb: AlbumFinder, artistId: number, lookup?: Lookup): Promise<{ status: 'matched'; mbid: string } | { status: 'not_found' | 'busy' }> {
   let busy = false;
   try {
     const [artist, albums] = await Promise.all([deezer.artist(artistId), deezer.artistAlbums(artistId)]);

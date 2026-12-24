@@ -5,6 +5,7 @@ import type { ItemStatus } from '../../server/src/requests/library.ts';
 import type { AlbumPageData, ArtistPageData, RequestView } from '../../server/src/requests/routes.ts';
 import type { RequestStatus } from '../../server/src/requests/store.ts';
 import type { Channel, Event } from '../../server/src/notifications/notify.ts';
+import type { GenreLink } from '../../server/src/discover/genres.ts';
 import type { DiscoverData, GenreData } from '../../server/src/discover/routes.ts';
 import type { Permission, User } from '../../server/src/auth/permissions.ts';
 import type { Group, GroupDetails, Invite, Limit, Person, PersonLimit } from '../../server/src/people/store.ts';
@@ -13,9 +14,9 @@ import type { OidcSettings } from '../../server/src/sign-in/oidc.ts';
 import type { PlexSettings } from '../../server/src/sign-in/plex.ts';
 import type { SessionInfo } from '../../server/src/auth/store.ts';
 
-export type { AlbumPageData, ArtistPageData, Channel, Defaults, DiscoverData, Event, GenreData, GroupDetails, Invite, Limit, OidcSettings, Permission, Person, PersonLimit, PlexSettings, Provider, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
+export type { GenreLink, AlbumPageData, ArtistPageData, Channel, Defaults, DiscoverData, Event, GenreData, GroupDetails, Invite, Limit, OidcSettings, Permission, Person, PersonLimit, PlexSettings, Provider, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
 export type SearchItem = Found & { status: ItemStatus };
-export interface SearchResult { top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[]; partial: boolean }
+export interface SearchResult { top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[]; partial: boolean; genres: GenreLink[] }
 export interface RequestList { requests: RequestView[]; next: number | null }
 export interface LidarrState { saved: { url: string; defaults: Defaults } | null; options: LidarrOptions | null; problems: string[] }
 export interface RequestOptions extends Pick<LidarrOptions, 'qualityProfiles' | 'metadataProfiles'> {

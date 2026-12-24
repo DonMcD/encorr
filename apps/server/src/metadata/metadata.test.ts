@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createDeezer, type Deezer } from './deezer.ts';
 import { BusyError, createCache, createLimiter } from './limit.ts';
 import { matchAlbum, withoutEdition } from './match.ts';
-import { createMusicBrainz, type AlbumMatch, type MusicBrainz } from './musicbrainz.ts';
+import { createMusicBrainz, type AlbumMatch, type AlbumFinder } from './musicbrainz.ts';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -55,7 +55,7 @@ describe('matching', () => {
   const album = (title: string, artist: string, upc = '') =>
     ({ album: async () => ({ id: 1, title, upc, release_date: '', record_type: 'album', artist: { id: 1, name: artist } }) }) as unknown as Deezer;
   const m = (mbid: string, title: string, artist: string, secondary: string[] = []): AlbumMatch => ({ mbid, title, artist, artistMbid: 'a', type: 'Album', secondary });
-  const mb = (barcode: AlbumMatch[], name: AlbumMatch[] = []): MusicBrainz => ({ byBarcode: async () => barcode, byName: async () => name });
+  const mb = (barcode: AlbumMatch[], name: AlbumMatch[] = []): AlbumFinder => ({ byBarcode: async () => barcode, byName: async () => name });
 
   test('barcode comes first', async () => {
     expect(await matchAlbum(album('Weezer (Blue Album)', 'Weezer', '1'), mb([m('g', 'Weezer', 'Weezer')]), 1)).toMatchObject({ status: 'matched', by: 'barcode', album: { mbid: 'g' } });
@@ -68,7 +68,7 @@ describe('matching', () => {
     expect(await matchAlbum(album('Discovery', 'Daft Punk'), mb([], [m('x', 'Discovery', 'Someone Else'), m('y', 'Homework', 'Daft Punk')]), 1)).toEqual({ status: 'not_found' });
   });
   test('busy is reported as busy, not as missing', async () => {
-    const down = { byBarcode: async () => { throw new BusyError('x'); } } as unknown as MusicBrainz;
+    const down = { byBarcode: async () => { throw new BusyError('x'); } } as unknown as AlbumFinder;
     expect(await matchAlbum(album('A', 'B', '1'), down, 1)).toEqual({ status: 'busy' });
   });
   test('only edition notes are removed from titles', () => {

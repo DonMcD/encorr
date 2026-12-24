@@ -5,7 +5,7 @@ import type { Deezer } from '../metadata/deezer.ts';
 import type { Notifier } from '../notifications/notify.ts';
 import type { People } from '../people/store.ts';
 import { matchAlbum, matchArtist } from '../metadata/match.ts';
-import type { MusicBrainz } from '../metadata/musicbrainz.ts';
+import type { AlbumFinder } from '../metadata/musicbrainz.ts';
 import { albumState, type Library } from './library.ts';
 import type { MusicRequest, Requests } from './store.ts';
 
@@ -14,7 +14,7 @@ const GIVE_UP_AFTER = 7 * 24 * 60 * MINUTE;
 const SETTLE = 10 * MINUTE;
 
 export interface WorkerOptions {
-  requests: Requests; settings: LidarrSettings; library: Library; deezer: Deezer; musicBrainz: MusicBrainz;
+  requests: Requests; settings: LidarrSettings; library: Library; deezer: Deezer; musicBrainz: AlbumFinder;
   people: Pick<People, 'options'>; notifier: Pick<Notifier, 'add' | 'flush'>; now?: () => number;
 }
 

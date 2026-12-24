@@ -148,6 +148,7 @@ Desktop                                     Phone
 ```
 
 - **Dark theme first**, square album covers, round artist images, and Seer-like status badges that use an icon as well as colour.
+- **Genres:** the search box also finds about 2,200 genres (names and artists from MusicBrainz, live). A genre's page ranks artists by how strongly people connect them with it and by ListenBrainz listeners, then shows their best-known albums from Deezer. MusicBrainz genre data is for non-commercial use, with credit.
 - **Search:** results update as you type, `/` focuses the box, arrow keys work, and recent searches are saved.
 - **Request pop-up:** a dialog on desktop, a bottom sheet on phones. Quality and folder choices appear only for users allowed to change them.
 - **Discover:** recent requests, popular albums, new releases and genres. Popular music and genres come from Deezer. New releases come from ListenBrainz, ranked by how many people listen to the artist, because Deezer's list is empty. They load separately, so the page never waits for them.

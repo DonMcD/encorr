@@ -48,8 +48,8 @@ export function Check({ label, hint, checked, onChange }: { label: string; hint?
   );
 }
 
-export function PageState({ error, retry }: { error: Error | null; retry: () => void }) {
-  if (!error) return <p className="pt-24 text-center text-gray-300">Loading…</p>;
+export function PageState({ error, retry, loading = 'Loading…' }: { error: Error | null; retry: () => void; loading?: string }) {
+  if (!error) return <p role="status" className="pt-24 text-center text-gray-300">{loading}</p>;
   return <div className="mx-auto max-w-md space-y-4 pt-16"><Problem error={error} /><button type="button" className="button-quiet w-full" onClick={retry}>Try again</button></div>;
 }
 

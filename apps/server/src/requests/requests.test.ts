@@ -3,7 +3,7 @@ import { openDb } from '../db.ts';
 import { fakeLidarr } from '../lidarr/fake.ts';
 import { createLidarrSettings, type Defaults } from '../lidarr/settings.ts';
 import { BusyError } from '../metadata/limit.ts';
-import type { MusicBrainz } from '../metadata/musicbrainz.ts';
+import type { AlbumFinder } from '../metadata/musicbrainz.ts';
 import { createPeople } from '../people/store.ts';
 import { createSecrets } from '../secrets.ts';
 import { fakeDeezer, testApp } from '../testing.ts';
@@ -25,7 +25,7 @@ function setup(o: { connect?: boolean; defaults?: Partial<Defaults> } = {}) {
   const requests = createRequests(db, () => t);
   const mb = { mode: 'ok' as 'ok' | 'busy' | 'none' };
   const names: Record<string, [string, string]> = { 1: ['rain', 'In Rainbows'], 2: ['kida', 'Kid A'] };
-  const musicBrainz: MusicBrainz = {
+  const musicBrainz: AlbumFinder = {
     byBarcode: async (upc) => {
       if (mb.mode === 'busy') throw new BusyError('busy');
       const n = names[upc.at(-1)!];

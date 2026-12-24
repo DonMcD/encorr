@@ -17,6 +17,7 @@ import { registerNotifications } from './notifications/routes.ts';
 import { registerPeople } from './people/routes.ts';
 import type { People } from './people/store.ts';
 import { registerDiscover } from './discover/routes.ts';
+import type { Genres } from './discover/genres.ts';
 import type { FreshReleases } from './discover/discover.ts';
 import type { Db } from './db.ts';
 import type { Identities } from './sign-in/identities.ts';
@@ -43,6 +44,7 @@ export interface AppOptions extends AuthOptions {
   oidc: Oidc;
   deezer: Deezer;
   fresh: FreshReleases;
+  genres: Genres;
   settings: LidarrSettings;
   requests: Requests;
   library: Library;
@@ -118,7 +120,7 @@ export async function createApp(o: AppOptions) {
     // Deezer's limit is shared by the whole server, so one person cannot use it all.
     const wait = searches.hit(String(req.session!.user.id));
     if (wait) return reply.code(429).header('retry-after', wait).send({ error: `You are searching very quickly. Try again in ${wait} seconds.` });
-    return addStatuses(await search(o.deezer, query.data.q, query.data.limit), o.requests, o.library);
+    return { ...addStatuses(await search(o.deezer, query.data.q, query.data.limit), o.requests, o.library), genres: o.genres.find(query.data.q) };
   });
   o.extend?.(app);
 
