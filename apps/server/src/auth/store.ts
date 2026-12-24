@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { transaction, type Db } from '../db.ts';
+import { ADMINS, toUser, USER, type User } from './permissions.ts';
 
-export type Role = 'admin' | 'manager' | 'user';
-export interface User { id: number; email: string; name: string; role: Role }
+export type { User };
 export interface Session { id: string; user: User }
 export interface SessionInfo { id: string; createdAt: number; lastSeenAt: number; ip: string; userAgent: string }
 
@@ -11,40 +11,42 @@ const IDLE = 30 * DAY;
 const LONGEST = 180 * DAY;
 const hash = (token: string) => createHash('sha256').update(token).digest();
 
-const toUser = (r: Record<string, unknown>): User => ({ id: r.id as number, email: r.email as string, name: r.name as string, role: r.role as Role });
-
 export class LastAdminError extends Error {}
 
 export function createStore(db: Db, now: () => number = Date.now) {
   const q = {
-    insertUser: db.prepare('INSERT INTO user(email,name,password_hash,role,created_at) VALUES(?,?,?,?,?) RETURNING *'),
+    insertUser: db.prepare('INSERT INTO user(email,name,password_hash,group_id,created_at) VALUES(?,?,?,?,?) RETURNING id'),
     anyUser: db.prepare('SELECT 1 FROM user LIMIT 1'),
-    byEmail: db.prepare('SELECT * FROM user WHERE email=? AND disabled=0'),
+    byEmail: db.prepare(`${USER} WHERE u.email=? AND u.disabled=0`),
+    byId: db.prepare(`${USER} WHERE u.id=?`),
     passwordOf: db.prepare('SELECT password_hash FROM user WHERE id=?'),
-    otherAdmin: db.prepare("SELECT 1 FROM user WHERE role='admin' AND disabled=0 AND password_hash IS NOT NULL AND id<>? LIMIT 1"),
-    findSession: db.prepare(`SELECT s.id AS sid, s.last_seen_at, u.* FROM session s JOIN user u ON u.id=s.user_id
+    otherAdmin: db.prepare(`${USER} WHERE g.is_admin=1 AND u.disabled=0 AND u.password_hash IS NOT NULL AND u.id<>? LIMIT 1`),
+    findSession: db.prepare(`${USER.replace('SELECT', 'SELECT s.id AS sid, s.last_seen_at,')} JOIN session s ON u.id=s.user_id
       WHERE s.token_hash=? AND s.expires_at>? AND u.disabled=0`),
   };
 
+  const insert = (email: string, name: string, passwordHash: string | null, groupId: number): User =>
+    toUser(q.byId.get(q.insertUser.get(email, name, passwordHash, groupId, now())!.id as number)!);
+
   return {
     hasUsers: () => !!q.anyUser.get(),
-    createUser(u: { email: string; name: string; passwordHash: string | null; role: Role }): User {
-      return toUser(q.insertUser.get(u.email, u.name, u.passwordHash, u.role, now())!);
+    createUser(u: { email: string; name: string; passwordHash: string | null; groupId: number }): User {
+      return insert(u.email, u.name, u.passwordHash, u.groupId);
     },
     /** Creates the first admin, or returns null when someone else already has. */
     createFirstAdmin(u: { email: string; name: string; passwordHash: string }): User | null {
-      return transaction(db, () => (q.anyUser.get() ? null : toUser(q.insertUser.get(u.email, u.name, u.passwordHash, 'admin', now())!)));
+      return transaction(db, () => (q.anyUser.get() ? null : insert(u.email, u.name, u.passwordHash, ADMINS)));
     },
     findLogin(email: string): { user: User; passwordHash: string | null } | null {
       const r = q.byEmail.get(email);
       return r ? { user: toUser(r), passwordHash: r.password_hash as string | null } : null;
     },
     passwordHash: (userId: number) => (q.passwordOf.get(userId)?.password_hash as string | null) ?? null,
-    updateUser(id: number, change: { role?: Role; disabled?: boolean }) {
+    updateUser(id: number, change: { groupId?: number; disabled?: boolean }) {
       transaction(db, () => {
-        const demoted = (change.role && change.role !== 'admin') || change.disabled;
+        const demoted = (change.groupId !== undefined && change.groupId !== ADMINS) || change.disabled;
         if (demoted && !q.otherAdmin.get(id)) throw new LastAdminError('There must always be an active admin with a password.');
-        if (change.role) db.prepare('UPDATE user SET role=? WHERE id=?').run(change.role, id);
+        if (change.groupId !== undefined) db.prepare('UPDATE user SET group_id=? WHERE id=?').run(change.groupId, id);
         if (change.disabled !== undefined) db.prepare('UPDATE user SET disabled=? WHERE id=?').run(change.disabled ? 1 : 0, id);
         if (change.disabled) db.prepare('DELETE FROM session WHERE user_id=?').run(id);
       });

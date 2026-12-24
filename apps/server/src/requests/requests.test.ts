@@ -18,7 +18,7 @@ const MINUTE = 60_000;
 function setup(o: { connect?: boolean; defaults?: Partial<Defaults> } = {}) {
   let t = 1_800_000_000_000;
   const db = openDb(':memory:');
-  db.exec("INSERT INTO user(email,name,role,created_at) VALUES('a','Ana María','admin',0),('b','Bo','user',0)");
+  db.exec("INSERT INTO user(email,name,group_id,created_at) VALUES('a','Ana María',1,0),('b','Bo',3,0)");
   const lidarr = fakeLidarr();
   const settings = createLidarrSettings(db, createSecrets(Buffer.alloc(32, 1)), lidarr.fetch);
   if (o.connect !== false) settings.save(URL_, 'good-key', { ...defaults, ...o.defaults });
@@ -313,7 +313,7 @@ describe('through the web address', () => {
     const [one, two] = [await ask(1), await ask(2)];
     expect((await t.go('a@x.io', 'POST', `/api/requests/${one}/approve`)).statusCode).toBe(403);
     expect((await t.go('a@x.io', 'POST', `/api/requests/${two}/decline`, {})).statusCode).toBe(403);
-    expect((await t.go('boss@x.io', 'GET', '/api/me/requests')).json()).toEqual({ autoApprove: 'all', limit: null, waiting: 2 });
+    expect((await t.go('boss@x.io', 'GET', '/api/me/requests')).json()).toEqual({ limit: null, waiting: 2 });
     expect((await t.go('boss@x.io', 'POST', `/api/requests/${one}/approve`, { options: { qualityProfileId: 2 } })).statusCode).toBe(200);
     expect(t.requests.get(one)).toMatchObject({ status: 'approved', options: { qualityProfileId: 2 } });
     expect((await t.go('admin@x.io', 'POST', `/api/requests/${one}/decline`, {})).statusCode).toBe(409);
@@ -326,20 +326,24 @@ describe('through the web address', () => {
     const t = await app();
     const id = t.store.findLogin('a@x.io')!.user.id;
     const status = async (payload: object) => (await t.go('a@x.io', 'POST', '/api/requests', payload)).json().request.status;
-    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { autoApprove: 'albums' });
+    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { exceptions: { 'auto.albums': true } });
     expect(await status({ kind: 'album', id: 1 })).toBe('approved');
     expect(await status({ kind: 'artist', id: 9, monitor: 'all' })).toBe('pending');
-    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { autoApprove: 'all' });
+    await t.go('admin@x.io', 'PATCH', `/api/people/${id}`, { exceptions: { 'auto.albums': true, 'auto.artists': true } });
     expect(await status({ kind: 'artist', id: 9, monitor: 'all' })).toBe('approved');
   });
-  test('limits hold against double clicks, are shown, and skip managers', async () => {
+  test('limits hold against double clicks, are shown, and skip managers unless set for them', async () => {
     const t = await app();
-    for (const e of ['a@x.io', 'boss@x.io']) await t.go('admin@x.io', 'PATCH', `/api/people/${t.store.findLogin(e)!.user.id}`, { limitCount: 1, limitDays: 7 });
-    expect((await t.go('a@x.io', 'GET', '/api/me/requests')).json()).toEqual({ autoApprove: 'none', limit: { count: 1, days: 7, left: 1 }, waiting: 0 });
+    const limit = { mode: 'own', count: 1, days: 7 };
+    const set = (e: string) => t.go('admin@x.io', 'PATCH', `/api/people/${t.store.findLogin(e)!.user.id}`, { limit });
+    await set('a@x.io');
+    expect((await t.go('a@x.io', 'GET', '/api/me/requests')).json()).toEqual({ limit: { count: 1, days: 7, left: 1 }, waiting: 0 });
     const codes = (await Promise.all([1, 2].map((id) => t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id })))).map((r) => r.statusCode).sort();
     expect(codes).toEqual([200, 429]);
     expect((await t.go('a@x.io', 'GET', '/api/me/requests')).json().limit.left).toBe(0);
     for (const id of [1, 2]) expect((await t.go('boss@x.io', 'POST', '/api/requests', { kind: 'album', id })).statusCode).toBe(200);
+    await set('boss@x.io');
+    expect((await t.go('boss@x.io', 'POST', '/api/requests', { kind: 'album', id: 3 })).statusCode).toBe(429);
   });
   test("a waiting request starts from that person's own defaults", async () => {
     const t = await app();

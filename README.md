@@ -1,6 +1,6 @@
 # Encorr
 
-Search for music and request it through Lidarr, in the style of Seer. **In development:** you can set it up, connect Lidarr, search and request music. Do not open it to the internet yet.
+Search for music and request it through Lidarr, in the style of Seer. **In development:** you can set it up, connect Lidarr, discover and request music, invite people, and sign in with Plex or OpenID Connect. Do not open it to the internet yet.
 
 ## Run it with Docker
 
@@ -18,6 +18,19 @@ Copy the setup code from the log, open http://localhost:5056 and create the admi
 | `CONFIG_DIR` | Where data is kept. `/config` in the container |
 
 Back up the whole `/config` folder. It holds the database and `secret.key`, which unlocks saved passwords and API keys, so keep backups private.
+
+## Who can do what
+
+Each person is in one group. Under People → Groups, an admin chooses what each group may do, how much it may request, and its Lidarr defaults. Single permissions can be changed for one person under People → Edit.
+
+## Plex and single sign-on
+
+Set these up under Settings → Sign-in. Set `PUBLIC_URL` first, because both send people back to that address.
+
+- **Plex:** press **Find my Plex server**. Only people who can use that server can sign in.
+- **OpenID Connect:** register Encorr with your service using the redirect address shown there, ending in `/signed-in`.
+
+Existing accounts are never joined by email address. Sign in first, then connect the other account on the Account page.
 
 ## Work on it
 

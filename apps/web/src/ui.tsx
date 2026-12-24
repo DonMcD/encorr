@@ -76,15 +76,15 @@ export function Sheet({ label, title, detail, image, onClose, children }: { labe
   );
 }
 
-/** Profile and folder choices. With `inherit`, each can also be left to the usual default. */
-export function LidarrFields({ options, value, onChange, inherit }: { options: RequestOptions; value: LidarrChoice; onChange: (value: LidarrChoice) => void; inherit?: boolean }) {
+/** Profile and folder choices. With `inherit`, each can also be left as it is somewhere else, such as the person's group. */
+export function LidarrFields({ options, value, onChange, inherit }: { options: RequestOptions; value: LidarrChoice; onChange: (value: LidarrChoice) => void; inherit?: { label: string; from?: LidarrChoice } }) {
   const set = <K extends keyof LidarrChoice>(key: K, v: LidarrChoice[K] | undefined) => {
     const next = { ...value };
     if (v === undefined) delete next[key]; else next[key] = v;
     onChange(next);
   };
-  const d = options.defaults;
-  const usual = (name: string | undefined): [string, string][] => (inherit ? [['usual', `Same as everyone${name ? ` (${name})` : ''}`]] : []);
+  const d = { ...options.defaults, ...inherit?.from };
+  const usual = (name: string | undefined): [string, string][] => (inherit ? [['usual', `${inherit.label}${name ? ` (${name})` : ''}`]] : []);
   const pick = (v: string) => (v === 'usual' ? undefined : v);
   const number = (v: string) => (v === 'usual' ? undefined : Number(v));
   const start = <T,>(v: T | undefined, fallback: T) => v ?? (inherit ? 'usual' : fallback);

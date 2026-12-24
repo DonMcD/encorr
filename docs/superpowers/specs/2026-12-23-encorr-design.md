@@ -94,7 +94,7 @@ These choices are fixed options in Lidarr rather than lists to pull, so Encorr o
 - **Whether to search immediately** after adding (on by default).
 
 **How defaults apply**
-- Order: a choice made on the request (if that user is allowed), then a per-user default, then the global default.
+- Order: a choice made on the request (if that user is allowed), then the person's default, then their group's, then the global default.
 - Admins and managers can change the options on a request before approving it.
 - If the artist is already in Lidarr, its existing profiles and folder are kept, and the request pop-up says so.
 
@@ -108,11 +108,11 @@ Reads use `/api/v1/qualityprofile`, `/metadataprofile`, `/rootfolder` and `/tag`
 
 ## Accounts and security
 
-**Roles:** admin, manager (approves requests), user. Each user can have auto-approve and a request limit per number of days.
+**Groups and permissions:** each person is in one group, which sets their permissions, request limit and Lidarr defaults. Any permission can be allowed or refused for one person, and that wins over the group. Admins, Managers and Members exist from the start. The Admins group can do everything and cannot be changed. Nobody can give, or act on someone with, more access than they have.
 
 - **Local:** Argon2id passwords, invite links that expire and work once, admin-issued reset links.
 - **Plex:** PIN sign-in. Encorr confirms the account can access the configured Plex server before letting anyone in.
-- **OIDC:** authorization code flow with PKCE, state and nonce checks. Optional group-to-role mapping.
+- **OIDC:** authorization code flow with PKCE, state and nonce checks. The service's groups can decide the Encorr group.
 - **Linking accounts:** only while already signed in. Never automatic by matching email address, which could allow account takeover.
 - **Admin safety:** at least one local admin must always exist.
 
@@ -150,7 +150,7 @@ Desktop                                     Phone
 - **Dark theme first**, square album covers, round artist images, and Seer-like status badges that use an icon as well as colour.
 - **Search:** results update as you type, `/` focuses the box, arrow keys work, and recent searches are saved.
 - **Request pop-up:** a dialog on desktop, a bottom sheet on phones. Quality and folder choices appear only for users allowed to change them.
-- **Discover:** recent requests, popular albums, new releases and genres. ListenBrainz data is refreshed in the background, so the page never waits for it.
+- **Discover:** recent requests, popular albums, new releases and genres. Popular music and genres come from Deezer. New releases come from ListenBrainz, ranked by how many people listen to the artist, because Deezer's list is empty. They load separately, so the page never waits for them.
 - **Mobile:** 44px touch targets, safe-area support, no hover-only actions, no sideways page scrolling from 360px up.
 - **Accessibility:** WCAG AA contrast, full keyboard use, reduced-motion support.
 - Every page has designed loading, empty and error states.

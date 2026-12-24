@@ -44,10 +44,10 @@ describe('setup', () => {
 
   test('needs the code, then signs in the admin and closes', async () => {
     const t = await testApp();
-    expect((await t.app.inject('/api/status')).json()).toEqual({ setupNeeded: true, user: null });
+    expect((await t.app.inject('/api/status')).json()).toEqual({ setupNeeded: true, user: null, plex: false, oidc: null });
     expect((await post(t, { ...body, code: 'WRONG' })).statusCode).toBe(403);
     const ok = await post(t, body);
-    expect(ok.json().user).toMatchObject({ email: 'sam@x.io', role: 'admin' });
+    expect(ok.json().user).toMatchObject({ email: 'sam@x.io', admin: true });
     expect(ok.cookies[0]).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
     expect((await post(t, body)).statusCode).toBe(409);
     expect((await t.app.inject('/api/status')).json().setupNeeded).toBe(false);
@@ -148,7 +148,7 @@ describe('sessions', () => {
     const DAY = 86_400_000;
     let t = 1_800_000_000_000;
     const store = createStore(openDb(':memory:'), () => t);
-    const u = store.createUser({ email: 'a@x.io', name: 'A', passwordHash: null, role: 'user' });
+    const u = store.createUser({ email: 'a@x.io', name: 'A', passwordHash: null, groupId: 3 });
     const idle = store.createSession(u.id, '', '');
     t += 31 * DAY;
     expect(store.useSession(idle)).toBeNull();
@@ -164,9 +164,9 @@ describe('sessions', () => {
     const headers = await t.as('a@x.io');
     t.store.updateUser(u.id, { disabled: true });
     expect((await t.app.inject({ url: '/api/me/sessions', headers })).statusCode).toBe(401);
-    expect(() => t.store.updateUser(admin.id, { role: 'user' })).toThrow(LastAdminError);
+    expect(() => t.store.updateUser(admin.id, { groupId: 3 })).toThrow(LastAdminError);
     expect(() => t.store.updateUser(admin.id, { disabled: true })).toThrow(LastAdminError);
     await t.addUser('admin2@x.io', 'admin');
-    expect(() => t.store.updateUser(admin.id, { role: 'user' })).not.toThrow();
+    expect(() => t.store.updateUser(admin.id, { groupId: 3 })).not.toThrow();
   });
 });

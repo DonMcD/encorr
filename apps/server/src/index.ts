@@ -4,6 +4,10 @@ import { createSetupCode } from './auth/routes.ts';
 import { createStore } from './auth/store.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
+import { createFreshReleases } from './discover/discover.ts';
+import { createIdentities } from './sign-in/identities.ts';
+import { createOidc } from './sign-in/oidc.ts';
+import { createPlex } from './sign-in/plex.ts';
 import { createLidarrSettings } from './lidarr/settings.ts';
 import { createDeezer } from './metadata/deezer.ts';
 import { createMusicBrainz } from './metadata/musicbrainz.ts';
@@ -24,6 +28,7 @@ const secrets = createSecrets(loadKey(config.dir));
 const settings = createLidarrSettings(db, secrets);
 const people = createPeople(db);
 const notifier = createNotifier({ db, secrets, publicUrl: config.publicUrl });
+const fresh = createFreshReleases();
 const requests = createRequests(db);
 const library = createLibrary();
 const worker = createWorker({ requests, settings, library, deezer, musicBrainz, people, notifier });
@@ -31,11 +36,14 @@ const worker = createWorker({ requests, settings, library, deezer, musicBrainz, 
 const app = await createApp({
   store, setupCode, publicUrl: config.publicUrl, trustProxy: config.trustProxy,
   webDir: fileURLToPath(new URL('../../web/dist', import.meta.url)),
-  deezer, settings, requests, library, people, notifier,
+  deezer, settings, requests, library, people, notifier, fresh,
+  db, identities: createIdentities(db), plex: createPlex(db), oidc: createOidc(db, secrets),
   onChange: () => { void worker.sendDue().then(worker.checkActive); },
   onLidarrSaved: () => { void worker.scanLibrary(); },
 });
 worker.start();
+// Ready before the first visit.
+void fresh();
 people.tidy();
 const timers = [setInterval(() => void notifier.flush(), 15_000), setInterval(people.tidy, DAY)];
 console.log(`Encorr is running at ${await app.listen({ host: config.host, port: config.port })}`);

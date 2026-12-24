@@ -7,7 +7,7 @@ const Params = z.object({ channel: z.enum(CHANNELS) });
 const Body = z.object({ url: z.string().optional(), events: z.array(z.enum(EVENTS)).max(EVENTS.length).default([...EVENTS]) });
 
 export function registerNotifications(app: FastifyInstance, { notifier, store }: { notifier: Notifier; store: Store }) {
-  const admin = { config: { roles: ['admin' as const] } };
+  const admin = { config: { needs: ['settings.manage' as const] } };
   const read = (params: unknown, body: unknown) => {
     const p = Params.parse(params);
     const b = Body.safeParse(body ?? {});

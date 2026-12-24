@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Check as Tick, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { api, canManage, type LidarrChoice, type MyRequests, type RequestList, type RequestOptions, type RequestView, type User } from '../api.ts';
+import { api, can, type LidarrChoice, type MyRequests, type RequestList, type RequestOptions, type RequestView, type User } from '../api.ts';
 import { Art, StatusBadge } from '../components.tsx';
 import { Field, LidarrFields, PageState, Problem, refreshRequests, Sheet } from '../ui.tsx';
 
@@ -45,7 +45,7 @@ function DeclineForm({ r, close }: { r: RequestView; close: () => void }) {
 }
 
 function Row({ r, user }: { r: RequestView; user: User }) {
-  const manage = canManage(user);
+  const manage = can(user, 'requests.manage');
   const [confirming, setConfirming] = useState(false);
   const [sheet, setSheet] = useState<'approve' | 'decline' | null>(null);
   const act = useAct(r.id);
@@ -100,7 +100,7 @@ function Row({ r, user }: { r: RequestView; user: User }) {
 }
 
 export function RequestsPage({ user }: { user: User }) {
-  const manage = canManage(user);
+  const manage = can(user, 'requests.manage');
   const [params] = useSearchParams();
   const waiting = manage && params.get('show') === 'waiting';
   const mine = useQuery({ queryKey: ['my-requests'], queryFn: () => api<MyRequests>('/me/requests') });
@@ -113,7 +113,7 @@ export function RequestsPage({ user }: { user: User }) {
   const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-full border px-4 font-medium ${on ? 'border-indigo-400 bg-indigo-600 text-white' : 'border-gray-600 text-gray-200 hover:bg-gray-800'}`;
   return (
     <div className="max-w-4xl pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <h1 className="mb-6 text-2xl font-bold">{manage ? 'Requests' : 'Your requests'}</h1>
+      <h1 className="mb-6 text-2xl font-bold">{can(user, 'requests.view') ? 'Requests' : 'Your requests'}</h1>
       {manage && (
         <nav aria-label="Show" className="mb-6 flex gap-3">
           <Link to="/requests" replace className={tab(!waiting)} aria-current={!waiting ? 'page' : undefined}>All</Link>

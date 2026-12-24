@@ -18,12 +18,12 @@ test('every route refuses visitors unless it is on the public list', async () =>
     const res = await app.inject({ method: r.method as 'GET', url: r.url.replaceAll(/:\w+/g, '1'), headers: sameSite });
     expect(res.statusCode, `${r.method} ${r.url}`).toBe(401);
   }
-  expect(open.filter((r) => !r.startsWith('HEAD')).sort()).toEqual(['GET /api/health', 'GET /api/status', 'POST /api/auth/login', 'POST /api/links/check', 'POST /api/links/use', 'POST /api/setup']);
+  expect(open.filter((r) => !r.startsWith('HEAD')).sort()).toEqual(['GET /api/health', 'GET /api/status', 'POST /api/auth/login', 'POST /api/links/check', 'POST /api/links/use', 'POST /api/setup', 'POST /api/sign-in/:provider/start', 'POST /api/sign-in/finish']);
   expect(app.routeList.length).toBeGreaterThan(10);
 });
 
-test('roles are checked on the server', async () => {
-  const t = await testApp({ extend: (app) => { app.get('/api/admin-only', { config: { roles: ['admin'] } }, async () => ({ ok: true })); } });
+test('permissions are checked on the server', async () => {
+  const t = await testApp({ extend: (app) => { app.get('/api/admin-only', { config: { needs: ['admin'] } }, async () => ({ ok: true })); } });
   await t.addUser('admin@x.io', 'admin');
   await t.addUser('boss@x.io', 'manager');
   expect((await t.app.inject({ url: '/api/admin-only', headers: await t.as('admin@x.io') })).statusCode).toBe(200);
@@ -113,4 +113,8 @@ test('artwork accepts IDs only', async () => {
   expect(calls.length).toBe(2);
   expect(artworkPath(`https://cdn-images.dzcdn.net/images/cover/${hash}/250x250-000000-80-0-0.jpg`)).toBe(`/api/artwork/cover/${hash}`);
   expect(artworkPath('https://evil.test/x.jpg')).toBe('');
+});
+
+test('a mistyped rule on a route stops the server from starting', async () => {
+  await expect(testApp({ extend: (app) => { app.get('/api/oops', { config: { roles: ['admin'] } as object }, async () => 1); } })).rejects.toThrow('unknown rule');
 });

@@ -16,6 +16,13 @@ import type { Notifier } from './notifications/notify.ts';
 import { registerNotifications } from './notifications/routes.ts';
 import { registerPeople } from './people/routes.ts';
 import type { People } from './people/store.ts';
+import { registerDiscover } from './discover/routes.ts';
+import type { FreshReleases } from './discover/discover.ts';
+import type { Db } from './db.ts';
+import type { Identities } from './sign-in/identities.ts';
+import type { Oidc } from './sign-in/oidc.ts';
+import type { Plex } from './sign-in/plex.ts';
+import { registerSignIn } from './sign-in/routes.ts';
 import type { Library } from './requests/library.ts';
 import { addStatuses, registerRequests } from './requests/routes.ts';
 import type { Requests } from './requests/store.ts';
@@ -28,7 +35,12 @@ declare module 'fastify' {
   interface FastifyInstance { routeList: AppRoute[] }
 }
 export interface AppOptions extends AuthOptions {
+  db: Db;
+  identities: Identities;
+  plex: Plex;
+  oidc: Oidc;
   deezer: Deezer;
+  fresh: FreshReleases;
   settings: LidarrSettings;
   requests: Requests;
   library: Library;
@@ -49,6 +61,11 @@ export async function createApp(o: AppOptions) {
   const app = Fastify({ trustProxy: o.trustProxy?.length ? o.trustProxy : false, bodyLimit: 64 * 1024, logger: false });
   const routeList: AppRoute[] = [];
   app.decorate('routeList', routeList);
+  app.addHook('onRoute', (r) => {
+    // A mistyped rule would otherwise be ignored and leave the route open to anyone signed in.
+    const unknown = Object.keys(r.config ?? {}).filter((k) => !['public', 'needs', 'method', 'url'].includes(k));
+    if (r.url.startsWith('/api/') && unknown.length) throw new Error(`Route ${r.url} has an unknown rule: ${unknown.join(', ')}`);
+  });
   app.addHook('onRoute', (r) => { routeList.push({ method: String(r.method), url: r.url, config: r.config }); });
   await app.register(cookie);
   await app.register(helmet, {
@@ -71,7 +88,9 @@ export async function createApp(o: AppOptions) {
     return reply.code(500).send({ error: 'Something went wrong.' });
   });
 
-  const { signIn } = registerAuth(app, o);
+  const { signIn, isSecure } = registerAuth(app, o);
+  registerSignIn(app, { ...o, signIn, isSecure });
+  registerDiscover(app, o);
   registerPeople(app, { people: o.people, store: o.store, publicUrl: o.publicUrl, signIn });
   registerNotifications(app, o);
   registerArtwork(app, o.fetch);

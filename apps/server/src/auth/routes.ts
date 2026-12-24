@@ -2,8 +2,11 @@ import type {} from '@fastify/cookie';
 import { randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Oidc } from '../sign-in/oidc.ts';
+import type { Plex } from '../sign-in/plex.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
-import type { Role, Session, Store } from './store.ts';
+import { can, type Permission } from './permissions.ts';
+import type { Session, Store } from './store.ts';
 import { addressKey, createThrottle } from './throttle.ts';
 
 declare module 'fastify' {
@@ -11,8 +14,8 @@ declare module 'fastify' {
   interface FastifyContextConfig {
     /** Reachable without signing in. Everything else needs a session. */
     public?: boolean;
-    /** Roles allowed in. Leave out to allow anyone signed in. */
-    roles?: Role[];
+    /** Any one of these is enough. Leave out to allow anyone signed in. */
+    needs?: (Permission | 'admin')[];
   }
 }
 
@@ -41,9 +44,9 @@ export const slowDown = (reply: FastifyReply, wait: number) => {
   return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
 };
 
-export interface AuthOptions { store: Store; publicUrl: URL | null; setupCode: string }
+export interface AuthOptions { store: Store; publicUrl: URL | null; setupCode: string; plex: Pick<Plex, 'get'>; oidc: Pick<Oidc, 'get'> }
 
-export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode }: AuthOptions) {
+export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode, plex, oidc }: AuthOptions) {
   const isSecure = (req: FastifyRequest) => publicUrl?.protocol === 'https:' || req.protocol === 'https';
   // The __Host- prefix makes browsers refuse the cookie unless it is secure and tied to this exact site.
   const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr' : 'encorr');
@@ -64,8 +67,9 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
     req.session = token ? store.useSession(token) : null;
     if (req.is404 || req.routeOptions.config.public) return;
     if (!req.session) return reply.code(401).send({ error: 'Sign in to continue.' });
-    const { roles } = req.routeOptions.config;
-    if (roles && !roles.includes(req.session.user.role)) return reply.code(403).send({ error: 'Your account does not allow this.' });
+    const { needs } = req.routeOptions.config;
+    const { user } = req.session;
+    if (needs && !user.admin && !needs.some((n) => n !== 'admin' && can(user, n))) return reply.code(403).send({ error: 'Your account does not allow this.' });
   });
 
   const QUARTER = 15 * 60_000;
@@ -75,7 +79,7 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
   const setupPerAddress = createThrottle(10, QUARTER);
   const passwordChanges = createThrottle(10, QUARTER);
 
-  app.get('/api/status', { config: { public: true } }, async (req) => ({ setupNeeded: !store.hasUsers(), user: req.session?.user ?? null }));
+  app.get('/api/status', { config: { public: true } }, async (req) => ({ setupNeeded: !store.hasUsers(), user: req.session?.user ?? null, plex: !!plex.get(), oidc: oidc.get()?.name ?? null }));
 
   app.post('/api/setup', { config: { public: true } }, async (req, reply) => {
     if (store.hasUsers()) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
@@ -138,7 +142,7 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
     return { ok: true };
   });
 
-  return { signIn };
+  return { signIn, isSecure };
 }
 
 /** Browsers always say where a change came from. Requests that do not say are refused. */

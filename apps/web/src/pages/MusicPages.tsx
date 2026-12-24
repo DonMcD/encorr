@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, type AlbumPageData, type ArtistPageData, type User } from '../api.ts';
+import { api, can, type AlbumPageData, type ArtistPageData, type User } from '../api.ts';
 import { Art, GRID, MusicCard, StatusBadge, TYPES } from '../components.tsx';
 import { RequestDialog } from '../RequestDialog.tsx';
 import { PageState } from '../ui.tsx';
@@ -36,7 +36,7 @@ export function AlbumPage({ user }: { user: User }) {
         <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.title}</h1>
         <p className="text-gray-300"><Link to={`/artist/${a.artistId}`} className="inline-block py-2.5 font-semibold text-white underline-offset-4 hover:underline">{a.artist}</Link>{long(a.date) && ` · ${long(a.date)}`}</p>
         {a.status && <StatusBadge status={a.status} />}
-        {!a.status && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request album</button>}
+        {!a.status && can(user, 'request.albums') && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request album</button>}
       </Header>
       {a.tracks.length > 0 && (
         <section className="mt-8 max-w-3xl">
@@ -67,7 +67,7 @@ export function ArtistPage({ user }: { user: User }) {
       <Header image={a.image} round>
         <p className="text-sm font-medium text-indigo-300">Artist</p>
         <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.name}</h1>
-        {a.status ? <StatusBadge status={a.status} /> : <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request artist</button>}
+        {a.status ? <StatusBadge status={a.status} /> : can(user, 'request.artists') && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request artist</button>}
       </Header>
       {GROUPS.map(([type, title]) => {
         const albums = a.albums.filter((x) => x.type === type);

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { artworkPath } from '../artwork.ts';
+import { can, type User } from '../auth/permissions.ts';
 import type {} from '../auth/routes.ts';
 import type { Store } from '../auth/store.ts';
 import { createThrottle } from '../auth/throttle.ts';
@@ -48,12 +49,11 @@ export function addStatuses(r: SearchResult, requests: Requests, library: Librar
 
 export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, onChange }: RequestRouteOptions) {
   const tell = (event: Parameters<Notifier['add']>[0], id: number) => { const r = requests.get(id); if (r) { notifier.add(event, r); void notifier.flush(); } };
-  const canManage = (role: string) => role === 'admin' || role === 'manager';
-  const view = (r: MusicRequest, me: { id: number; role: string }): RequestView => ({
+  const view = (r: MusicRequest, me: User): RequestView => ({
     id: r.id, kind: r.kind, status: r.status, deezerId: r.deezerId, title: r.title, artist: r.artist, image: r.image, monitor: r.monitor, createdAt: r.createdAt,
     // Notes can name server problems, which only matter to those who can fix them.
-    note: canManage(me.role) || r.status === 'declined' ? r.note : '',
-    requestedBy: canManage(me.role) ? r.requestedBy.map((p) => p.name) : [], mine: r.requestedBy.some((p) => p.id === me.id),
+    note: can(me, 'requests.manage') || r.status === 'declined' ? r.note : '',
+    requestedBy: can(me, 'requests.view') ? r.requestedBy.map((p) => p.name) : [], mine: r.requestedBy.some((p) => p.id === me.id),
   });
   const creations = createThrottle(30, 60_000);
 
@@ -90,8 +90,8 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     if (!body.success) return reply.code(400).send({ error: 'That request is not valid.' });
     const wait = creations.hit(String(user.id));
     if (wait) return reply.code(429).header('retry-after', wait).send({ error: `You are requesting very quickly. Try again in ${wait} seconds.` });
-    const manage = canManage(user.role);
-    if (!manage && Object.keys(body.data.options).length) return reply.code(403).send({ error: 'Your account cannot choose these options.' });
+    if (!can(user, body.data.kind === 'album' ? 'request.albums' : 'request.artists')) return reply.code(403).send({ error: `Your account cannot request ${body.data.kind === 'album' ? 'albums' : 'whole artists'}.` });
+    if (!can(user, 'request.options') && Object.keys(body.data.options).length) return reply.code(403).send({ error: 'Your account cannot choose these options.' });
     // Names come from Deezer, never from the browser.
     let item: { title: string; artist: string; image: string };
     if (body.data.kind === 'album') {
@@ -102,15 +102,15 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
       const a = await deezer.artist(body.data.id);
       item = { title: a.name, artist: a.name, image: artworkPath(a.picture_medium) };
     }
-    const rules = people.rules(user.id);
-    const approved = manage || rules.autoApprove === 'all' || (rules.autoApprove === 'albums' && body.data.kind === 'album');
+    const limit = people.limit(user.id);
+    const approved = can(user, body.data.kind === 'album' ? 'auto.albums' : 'auto.artists');
     let made: ReturnType<Requests['create']>;
     try {
       made = requests.create(user.id, {
         kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options, approved,
-      }, manage || rules.limitCount === null ? null : { count: rules.limitCount, days: rules.limitDays });
+      }, limit);
     } catch (e) {
-      if (e instanceof LimitError) return reply.code(429).send({ error: `You have reached your limit of ${rules.limitCount} request${rules.limitCount === 1 ? '' : 's'} every ${rules.limitDays} day${rules.limitDays === 1 ? '' : 's'}.` });
+      if (e instanceof LimitError && limit) return reply.code(429).send({ error: `You have reached your limit of ${limit.count} request${limit.count === 1 ? '' : 's'} every ${limit.days} day${limit.days === 1 ? '' : 's'}.` });
       throw e;
     }
     const { request, joined } = made;
@@ -124,7 +124,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     const { user } = req.session!;
     const q = List.safeParse(req.query);
     if (!q.success) return reply.code(400).send({ error: 'That page is not valid.' });
-    const rows = requests.list({ ...(canManage(user.role) ? {} : { userId: user.id }), ...(q.data.before ? { before: q.data.before } : {}), ...(q.data.waiting ? { waiting: true } : {}), limit: q.data.limit + 1 });
+    const rows = requests.list({ ...(can(user, 'requests.view') ? {} : { userId: user.id }), ...(q.data.before ? { before: q.data.before } : {}), ...(q.data.waiting ? { waiting: true } : {}), limit: q.data.limit + 1 });
     return { requests: rows.slice(0, q.data.limit).map((r) => view(r, user)), next: rows.length > q.data.limit ? rows[q.data.limit - 1]!.id : null };
   });
 
@@ -133,8 +133,8 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     const p = Id.safeParse(req.params);
     const r = p.success ? requests.get(p.data.id) : null;
     const mine = r?.requestedBy.some((x) => x.id === user.id);
-    if (!r || (!mine && !canManage(user.role))) return reply.code(404).send({ error: 'That request does not exist.' });
-    if (canManage(user.role)) requests.remove(r.id);
+    if (!r || (!mine && !can(user, 'requests.manage'))) return reply.code(404).send({ error: 'That request does not exist.' });
+    if (can(user, 'requests.manage')) requests.remove(r.id);
     else if (['pending', 'approved', 'needs_match'].includes(r.status)) requests.withdraw(r.id, user.id);
     else return reply.code(409).send({ error: 'This has already been sent, so it cannot be cancelled.' });
     store.audit('request_removed', req.ip, user.id, { title: r.title });
@@ -144,12 +144,11 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
   /** What the signed-in person may still ask for, shown before they confirm. */
   app.get('/api/me/requests', async (req) => {
     const { user } = req.session!;
-    const { autoApprove, limitCount, limitDays } = people.rules(user.id);
-    if (canManage(user.role)) return { autoApprove: 'all', limit: null, waiting: requests.waiting() };
-    return { autoApprove, limit: limitCount === null ? null : { count: limitCount, days: limitDays, left: Math.max(0, limitCount - requests.recent(user.id, limitDays)) }, waiting: 0 };
+    const limit = people.limit(user.id);
+    return { limit: limit && { ...limit, left: Math.max(0, limit.count - requests.recent(user.id, limit.days)) }, waiting: can(user, 'requests.manage') ? requests.waiting() : 0 };
   });
 
-  const manager = { config: { roles: ['admin' as const, 'manager' as const] } };
+  const manager = { config: { needs: ['requests.manage' as const] } };
   const decide = (status: 'approved' | 'declined') => async (req: FastifyRequest, reply: FastifyReply) => {
     const p = Id.safeParse(req.params);
     const r = p.success ? requests.get(p.data.id) : null;

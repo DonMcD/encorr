@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 /** Each entry runs once, in order. Never edit one that has been released: add another. */
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `CREATE TABLE user(
      id INTEGER PRIMARY KEY AUTOINCREMENT,
      email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -84,6 +84,51 @@ const MIGRATIONS = [
      tries INTEGER NOT NULL DEFAULT 0,
      next_try_at INTEGER NOT NULL DEFAULT 0
    ) STRICT;`,
+  `CREATE TABLE identity(
+     provider TEXT NOT NULL CHECK(provider IN ('plex','oidc')),
+     subject TEXT NOT NULL,
+     user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+     label TEXT NOT NULL,
+     manages_group INTEGER NOT NULL,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY(provider, subject),
+     UNIQUE(user_id, provider)
+   ) STRICT, WITHOUT ROWID;`,
+  // Roles become groups. Everyone keeps exactly what they could do before.
+  `CREATE TABLE member_group(
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     is_admin INTEGER NOT NULL,
+     permissions TEXT NOT NULL,
+     limit_count INTEGER,
+     limit_days INTEGER NOT NULL DEFAULT 7,
+     options TEXT NOT NULL DEFAULT '{}'
+   ) STRICT;
+   INSERT INTO member_group(id,name,is_admin,permissions) VALUES
+     (1,'Admins',1,'[]'),
+     (2,'Managers',0,'["request.albums","request.artists","request.options","auto.albums","auto.artists","requests.view","requests.manage"]'),
+     (3,'Members',0,'["request.albums","request.artists"]');
+   UPDATE member_group SET
+     limit_count=(SELECT json_extract(value,'$.limitCount') FROM setting WHERE key='new_member'),
+     limit_days=(SELECT json_extract(value,'$.limitDays') FROM setting WHERE key='new_member'),
+     permissions=(SELECT CASE json_extract(value,'$.autoApprove') WHEN 'all' THEN '["request.albums","request.artists","auto.albums","auto.artists"]'
+       WHEN 'albums' THEN '["request.albums","request.artists","auto.albums"]' ELSE member_group.permissions END FROM setting WHERE key='new_member')
+     WHERE id=3 AND EXISTS(SELECT 1 FROM setting WHERE key='new_member');
+   DELETE FROM setting WHERE key='new_member';
+   INSERT INTO setting VALUES('default_group','3');
+   ALTER TABLE user ADD COLUMN group_id INTEGER REFERENCES member_group(id);
+   ALTER TABLE user ADD COLUMN exceptions TEXT NOT NULL DEFAULT '{}';
+   ALTER TABLE user ADD COLUMN limit_mode TEXT NOT NULL DEFAULT 'group' CHECK(limit_mode IN ('group','none','own'));
+   UPDATE user SET group_id=CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END;
+   UPDATE user SET limit_mode=CASE WHEN limit_count IS NULL THEN 'none' ELSE 'own' END,
+     exceptions=CASE auto_approve WHEN 'all' THEN '{"auto.albums":true,"auto.artists":true}' WHEN 'albums' THEN '{"auto.albums":true,"auto.artists":false}' ELSE '{"auto.albums":false,"auto.artists":false}' END
+     WHERE role='user';
+   ALTER TABLE user DROP COLUMN role;
+   ALTER TABLE user DROP COLUMN auto_approve;
+   CREATE INDEX user_group ON user(group_id);
+   ALTER TABLE link ADD COLUMN group_id INTEGER REFERENCES member_group(id) ON DELETE CASCADE;
+   UPDATE link SET group_id=CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END WHERE kind='invite';
+   ALTER TABLE link DROP COLUMN role;`,
 ];
 
 export type Db = DatabaseSync;

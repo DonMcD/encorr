@@ -14,8 +14,8 @@ const EDITION = /\s*[([][^()[\]]*\b(?:deluxe|remaster(?:ed)?|edition|expanded|ex
 /** "In Rainbows (Deluxe Edition)" and "In Rainbows" are the same album in Lidarr. */
 export const withoutEdition = (title: string) => title.replace(EDITION, '').trim() || title;
 
-const similar = (a: string, b: string) => textScore(fold(a).split(' '), { title: b, artist: '' });
-const sameArtist = (a: string, b: string) => fold(a) === fold(b) || fold(b).includes(fold(a)) || similar(a, b) > 0.85;
+export const similar = (a: string, b: string) => textScore(fold(a).split(' '), { title: b, artist: '' });
+export const sameArtist = (a: string, b: string) => fold(a) === fold(b) || fold(b).includes(fold(a)) || similar(a, b) > 0.85;
 
 /** Searches by text. Used as a second source when MusicBrainz is busy or has no answer. */
 export type Lookup = (term: string) => Promise<AlbumMatch[]>;

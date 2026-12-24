@@ -61,6 +61,9 @@ export function createDeezer(o: ClientOptions = {}) {
     album: async (id: number): Promise<DeezerAlbumDetail> => AlbumDetail.parse(await get(`/album/${id}`)),
     artist: async (id: number): Promise<DeezerArtist> => Artist.parse(await get(`/artist/${id}`)),
     artistAlbums: async (id: number): Promise<DeezerArtistAlbum[]> => list(await get(`/artist/${id}/albums?limit=200`), ArtistAlbum),
+    /** What is popular now. Genre 0 is everything. */
+    chartAlbums: async (genre: number, limit: number): Promise<DeezerAlbum[]> => list(await get(`/chart/${genre}/albums?limit=${limit}`), Album),
+    chartArtists: async (genre: number, limit: number): Promise<DeezerArtist[]> => list(await get(`/chart/${genre}/artists?limit=${limit}`), Artist),
   };
 }
 export type Deezer = ReturnType<typeof createDeezer>;

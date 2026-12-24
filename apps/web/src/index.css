@@ -5,7 +5,7 @@
   body { @apply bg-gray-900 text-gray-100 antialiased; min-height: 100dvh; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-indigo-400; }
   button { cursor: pointer; }
-  summary::after { content: '▾' / ''; margin-left: auto; @apply text-gray-400; }
+  summary::after { content: '▾' / ''; margin-left: auto; @apply text-xl leading-none text-gray-300; }
   details[open] > summary::after { rotate: 180deg; }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 }

@@ -1,20 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { ListMusic, Search, Settings, UserRound, UsersRound } from 'lucide-react';
+import { Compass, ListMusic, Settings, UserRound, UsersRound } from 'lucide-react';
 import { NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router';
-import { api, canManage, type MyRequests, type Status } from './api.ts';
+import { api, can, type MyRequests, type Status, type User } from './api.ts';
 import { AlbumPage, ArtistPage } from './pages/MusicPages.tsx';
 import { RequestsPage } from './pages/RequestsPage.tsx';
 import { JoinPage } from './pages/JoinPage.tsx';
 import { PeoplePage } from './pages/PeoplePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { AccountPage } from './pages/AccountPage.tsx';
+import { GenrePage } from './pages/Discover.tsx';
+import { SignedInPage } from './pages/SignedInPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
 import { LoginPage, SetupPage } from './pages/SignInPages.tsx';
 
-const NAV = [
-  { to: '/', label: 'Search', Icon: Search }, { to: '/requests', label: 'Requests', Icon: ListMusic },
-  { to: '/people', label: 'People', Icon: UsersRound, admin: true }, { to: '/settings', label: 'Settings', Icon: Settings, admin: true }, { to: '/account', label: 'Account', Icon: UserRound },
+const NAV: { to: string; label: string; Icon: typeof Compass; show?: (u: User) => boolean }[] = [
+  { to: '/', label: 'Discover', Icon: Compass }, { to: '/requests', label: 'Requests', Icon: ListMusic },
+  { to: '/people', label: 'People', Icon: UsersRound, show: (u) => can(u, 'people.manage') || can(u, 'people.invite') }, { to: '/settings', label: 'Settings', Icon: Settings, show: (u) => can(u, 'settings.manage') || can(u, 'activity.view') }, { to: '/account', label: 'Account', Icon: UserRound },
 ];
 
 export function Logo() {
@@ -31,9 +33,9 @@ export function App() {
   const how = useNavigationType();
   // A new page starts at the top. Going back keeps the browser's own position.
   useEffect(() => { if (how === 'PUSH') scrollTo(0, 0); }, [pathname, how]);
-  const status = useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/status') });
+  const status = useQuery({ queryKey: ['status'], queryFn: () => api<Status>('/status'), refetchInterval: 5 * 60_000 });
   const user = status.data?.user;
-  const mine = useQuery({ queryKey: ['my-requests'], queryFn: () => api<MyRequests>('/me/requests'), enabled: !!user && canManage(user), refetchInterval: 30_000 });
+  const mine = useQuery({ queryKey: ['my-requests'], queryFn: () => api<MyRequests>('/me/requests'), enabled: !!user && can(user, 'requests.manage'), refetchInterval: 30_000 });
   if (status.isPending) return <p className="grid min-h-dvh place-items-center text-gray-400">Loading…</p>;
   if (status.isError) {
     return (
@@ -44,11 +46,12 @@ export function App() {
     );
   }
   if (status.data.setupNeeded) return <SetupPage />;
-  if (pathname === '/join') return <JoinPage user={user ?? null} />;
-  if (!user) return <LoginPage />;
+  if (pathname === '/join') return <JoinPage user={user ?? null} plex={status.data.plex} oidc={status.data.oidc} />;
+  if (pathname === '/signed-in') return <SignedInPage />;
+  if (!user) return <LoginPage plex={status.data.plex} oidc={status.data.oidc} />;
 
-  const nav = NAV.filter((n) => !n.admin || user.role === 'admin');
-  const waiting = canManage(user) ? (mine.data?.waiting ?? 0) : 0;
+  const nav = NAV.filter((n) => !n.show || n.show(user));
+  const waiting = can(user, 'requests.manage') ? (mine.data?.waiting ?? 0) : 0;
   return (
     <div className="md:pl-60">
       <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-gray-700 bg-gray-800/60 p-4 md:flex">
@@ -66,8 +69,9 @@ export function App() {
           <Route path="/album/:id" element={<AlbumPage user={user} />} />
           <Route path="/artist/:id" element={<ArtistPage user={user} />} />
           <Route path="/requests" element={<RequestsPage user={user} />} />
-          {user.role === 'admin' && <Route path="/settings/:section?" element={<SettingsPage />} />}
-          {user.role === 'admin' && <Route path="/people" element={<PeoplePage me={user} />} />}
+          <Route path="/genre/:id" element={<GenrePage />} />
+          {nav.some((n) => n.to === '/settings') && <Route path="/settings/:section?" element={<SettingsPage user={user} />} />}
+          {nav.some((n) => n.to === '/people') && <Route path="/people/:section?" element={<PeoplePage me={user} />} />}
           <Route path="/account" element={<AccountPage user={user} />} />
           <Route path="*" element={<p className="pt-16 text-center text-gray-300">That page does not exist.</p>} />
         </Routes>

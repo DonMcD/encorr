@@ -4,9 +4,9 @@ import { Link, useLocation } from 'react-router';
 import { api, type User } from '../api.ts';
 import { Logo } from '../App.tsx';
 import { Field } from '../ui.tsx';
-import { EntryForm } from './SignInPages.tsx';
+import { EntryForm, OtherWays, type Outside } from './SignInPages.tsx';
 
-function Note({ title, text }: { title: string; text: string }) {
+export function Note({ title, text }: { title: string; text: string }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-linear-to-b from-indigo-950/60 to-gray-900 p-4">
       <div className="w-full max-w-md space-y-5 rounded-2xl border border-gray-700 bg-gray-800/70 p-6 sm:p-8">
@@ -19,7 +19,7 @@ function Note({ title, text }: { title: string; text: string }) {
 }
 
 /** For invite and password reset links. The secret is after the #, which browsers never send to a server. */
-export function JoinPage({ user }: { user: User | null }) {
+export function JoinPage({ user, ...ways }: { user: User | null } & Outside) {
   const token = useLocation().hash.slice(1);
   // Remembered from the start, because using the link signs the person in.
   const [before] = useState(user);
@@ -42,7 +42,7 @@ export function JoinPage({ user }: { user: User | null }) {
   }
   if (before) return <Note title="You already have an account" text={`You are signed in as ${before.name}. Sign out first if this invite is for someone else.`} />;
   return (
-    <EntryForm title="Join Encorr" intro="Create your account to search for music and request it." path="/links/use" action="Create account" next="/" wait>
+    <EntryForm title="Join Encorr" intro="Create your account to search for music and request it." path="/links/use" action="Create account" next="/" wait others={<OtherWays {...ways} verb="Join" body={{ for: 'join', invite: token }} />}>
       <input type="hidden" name="token" value={token} />
       <Field label="Your name" name="name" autoComplete="name" maxLength={80} required autoFocus />
       <Field label="Email" name="email" type="email" autoComplete="username" required />

@@ -1,7 +1,12 @@
 import { createApp, type AppOptions } from './app.ts';
 import { hashPassword } from './auth/passwords.ts';
-import { createStore, type Role } from './auth/store.ts';
+import { ADMINS, MANAGERS, MEMBERS } from './auth/permissions.ts';
+import { createStore } from './auth/store.ts';
 import { openDb } from './db.ts';
+import type { FreshRelease } from './discover/discover.ts';
+import { createIdentities } from './sign-in/identities.ts';
+import { createOidc } from './sign-in/oidc.ts';
+import { createPlex } from './sign-in/plex.ts';
 import { createLidarrSettings } from './lidarr/settings.ts';
 import type { Deezer } from './metadata/deezer.ts';
 import { createNotifier } from './notifications/notify.ts';
@@ -17,12 +22,13 @@ export const fakeDeezer = (o: Partial<Deezer> = {}): Deezer => {
   const album = (id: number) => ({ id, title: names[id] ?? 'Unknown', record_type: 'album', artist: { id: 9, name: 'Radiohead' }, upc: `1234567890${id}`, release_date: '2007-10-10', fans: 10 - id, tracks: { data: [{ id: 5, title: '15 Step', duration: 237 }] } });
   return {
     artists: async () => [], albums: async () => [album(1)], tracks: async () => [], album: async (id: number) => album(id),
-    artist: async () => ({ id: 9, name: 'Radiohead', nb_fan: 5 }), artistAlbums: async () => [album(1), album(2)], ...o,
+    artist: async () => ({ id: 9, name: 'Radiohead', nb_fan: 5 }), artistAlbums: async () => [album(1), album(2)],
+    chartAlbums: async () => [album(1), album(2)], chartArtists: async () => [{ id: 9, name: 'Radiohead', nb_fan: 5 }], ...o,
   } as Deezer;
 };
 export const sameSite = { 'sec-fetch-site': 'same-origin' };
 
-export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fetch; notifyFetch?: typeof fetch } = {}) {
+export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fetch; notifyFetch?: typeof fetch; plexFetch?: typeof fetch; oidcFetch?: typeof fetch; releases?: FreshRelease[] } = {}) {
   const db = openDb(':memory:');
   const store = createStore(db);
   const settings = createLidarrSettings(db, createSecrets(Buffer.alloc(32, 7)), o.lidarrFetch);
@@ -30,17 +36,21 @@ export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fe
   const library = createLibrary();
   const people = createPeople(db);
   const notifier = createNotifier({ db, secrets: createSecrets(Buffer.alloc(32, 7)), publicUrl: null, ...(o.notifyFetch ? { fetch: o.notifyFetch } : {}) });
+  const plex = createPlex(db, o.plexFetch, 1);
+  const oidc = createOidc(db, createSecrets(Buffer.alloc(32, 7)), o.oidcFetch);
+  const identities = createIdentities(db);
   const app = await createApp({
     store, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null,
     deezer: fakeDeezer(), settings, requests, library, people, notifier,
+    db, identities, plex, oidc, fresh: async () => o.releases ?? [],
     ...o,
   });
-  const addUser = async (email: string, role: Role = 'user') => store.createUser({ email, name: email, role, passwordHash: await hashPassword(PASSWORD) });
+  const addUser = async (email: string, role: 'admin' | 'manager' | 'user' = 'user') => store.createUser({ email, name: email, groupId: { admin: ADMINS, manager: MANAGERS, user: MEMBERS }[role], passwordHash: await hashPassword(PASSWORD) });
   const login = async (email: string, password = PASSWORD, remoteAddress = '10.0.0.1', headers: Record<string, string> = {}) =>
     app.inject({ method: 'POST', url: '/api/auth/login', payload: { email, password }, remoteAddress, headers: { ...sameSite, ...headers } });
   const as = async (email: string) => {
     const c = (await login(email)).cookies[0]!;
     return { ...sameSite, cookie: `${c.name}=${c.value}` };
   };
-  return { app, db, store, settings, requests, library, people, notifier, addUser, login, as };
+  return { app, db, store, settings, requests, library, people, notifier, plex, oidc, identities, addUser, login, as };
 }

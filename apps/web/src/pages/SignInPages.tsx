@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../api.ts';
+import { api, type Provider } from '../api.ts';
 import { Logo } from '../App.tsx';
 import { Field, Problem } from '../ui.tsx';
 
-export function EntryForm({ title, intro, path, action, next, wait, children }: { title: string; intro: string; path: string; action: string; next?: string; wait?: boolean; children: ReactNode }) {
+export function EntryForm({ title, intro, path, action, next, wait, others, children }: { title: string; intro: string; path: string; action: string; next?: string; wait?: boolean; others?: ReactNode; children: ReactNode }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const send = useMutation({
@@ -29,13 +29,35 @@ export function EntryForm({ title, intro, path, action, next, wait, children }: 
         {children}
         <Problem error={send.error} />
         <button type="submit" className="button w-full" disabled={send.isPending || send.isSuccess}>{send.isPending ? 'One moment…' : action}</button>
+        {others}
       </form>
     </main>
   );
 }
 
-export const LoginPage = () => (
-  <EntryForm title="Sign in" intro="Use your Encorr account to search and request music." path="/auth/login" action="Sign in">
+/** Asks Encorr where to go, then leaves for Plex or the sign-in service. */
+export const useOutside = () => useMutation({
+  mutationFn: ({ provider, body }: { provider: Provider; body: unknown }) => api<{ url: string }>(`/sign-in/${provider}/start`, { method: 'POST', body }),
+  onSuccess: (r) => { location.assign(r.url); },
+});
+
+export interface Outside { plex: boolean; oidc: string | null }
+/** The other ways in, under a form. */
+export function OtherWays({ plex, oidc, verb, body }: Outside & { verb: string; body: unknown }) {
+  const go = useOutside();
+  const ways = [...(plex ? [['plex', 'Plex'] as const] : []), ...(oidc ? [['oidc', oidc] as const] : [])];
+  if (!ways.length) return null;
+  return (
+    <div className="space-y-3">
+      <p className="flex items-center gap-3 text-sm text-gray-400 before:h-px before:flex-1 before:bg-gray-700 after:h-px after:flex-1 after:bg-gray-700">or</p>
+      {ways.map(([provider, name]) => <button key={provider} type="button" className="button-quiet w-full" disabled={go.isPending || go.isSuccess} onClick={() => go.mutate({ provider, body })}>{verb} with {name}</button>)}
+      <Problem error={go.error} />
+    </div>
+  );
+}
+
+export const LoginPage = (ways: Outside) => (
+  <EntryForm title="Sign in" intro="Use your Encorr account to search and request music." path="/auth/login" action="Sign in" others={<OtherWays {...ways} verb="Sign in" body={{ for: 'signin' }} />}>
     <Field label="Email" name="email" type="email" autoComplete="username" required autoFocus />
     <Field label="Password" name="password" type="password" autoComplete="current-password" required />
   </EntryForm>

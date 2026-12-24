@@ -5,10 +5,15 @@ import type { ItemStatus } from '../../server/src/requests/library.ts';
 import type { AlbumPageData, ArtistPageData, RequestView } from '../../server/src/requests/routes.ts';
 import type { RequestStatus } from '../../server/src/requests/store.ts';
 import type { Channel, Event } from '../../server/src/notifications/notify.ts';
-import type { Invite, Person, Rules } from '../../server/src/people/store.ts';
-import type { SessionInfo, User } from '../../server/src/auth/store.ts';
+import type { DiscoverData, GenreData } from '../../server/src/discover/routes.ts';
+import type { Permission, User } from '../../server/src/auth/permissions.ts';
+import type { Group, GroupDetails, Invite, Limit, Person, PersonLimit } from '../../server/src/people/store.ts';
+import type { Provider } from '../../server/src/sign-in/identities.ts';
+import type { OidcSettings } from '../../server/src/sign-in/oidc.ts';
+import type { PlexSettings } from '../../server/src/sign-in/plex.ts';
+import type { SessionInfo } from '../../server/src/auth/store.ts';
 
-export type { AlbumPageData, ArtistPageData, Channel, Defaults, Event, Invite, Person, Rules, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
+export type { AlbumPageData, ArtistPageData, Channel, Defaults, DiscoverData, Event, GenreData, GroupDetails, Invite, Limit, OidcSettings, Permission, Person, PersonLimit, PlexSettings, Provider, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
 export type SearchItem = Found & { status: ItemStatus };
 export interface SearchResult { top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[]; partial: boolean }
 export interface RequestList { requests: RequestView[]; next: number | null }
@@ -17,14 +22,16 @@ export interface RequestOptions extends Pick<LidarrOptions, 'qualityProfiles' | 
   rootFolders: { name: string; path: string }[]; defaults: Pick<Defaults, 'qualityProfileId' | 'metadataProfileId' | 'rootFolder'>;
 }
 export type LidarrChoice = Partial<RequestOptions['defaults']>;
-export interface PeopleState { people: Person[]; invites: Invite[]; newMember: Rules; publicUrl: string | null }
-export interface MyRequests { autoApprove: Rules['autoApprove']; limit: { count: number; days: number; left: number } | null; waiting: number }
+export type GroupInfo = Group & { usable: boolean };
+export interface PeopleState { people: Person[]; invites: Invite[]; groups: GroupInfo[]; defaultGroup: number; publicUrl: string | null }
+export interface SignInState { plex: PlexSettings | null; oidc: OidcSettings | null; redirect: string }
+export interface Connections { hasPassword: boolean; connections: { provider: Provider; name: string; on: boolean; label: string | null }[] }
+export interface MyRequests { limit: { count: number; days: number; left: number } | null; waiting: number }
 export type NotificationState = Record<Channel, { on: boolean; events: Event[] }>;
 export interface Activity { id: number; at: number; action: string; detail: Record<string, unknown>; ip: string; name: string | null }
-export const ROLES = { admin: 'Admin', manager: 'Manager', user: 'Member' };
-export const canManage = (u: User) => u.role === 'admin' || u.role === 'manager';
+export const can = (u: User, p: Permission) => u.permissions.includes(p);
 export type Device = SessionInfo & { current: boolean };
-export interface Status { setupNeeded: boolean; user: User | null }
+export interface Status { setupNeeded: boolean; user: User | null; plex: boolean; oidc: string | null }
 
 export class ApiError extends Error {
   readonly status: number;

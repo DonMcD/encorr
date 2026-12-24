@@ -1,0 +1,63 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useRef, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router';
+import { api, type DiscoverData, type GenreData, type ItemStatus, type RequestList } from '../api.ts';
+import { GRID, MusicCard, TYPES } from '../components.tsx';
+import { PageState, Problem } from '../ui.tsx';
+
+/** A row that scrolls sideways: swipe on a phone, buttons for a mouse. */
+function Row({ title, children }: { title: string; children: ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const move = (way: 1 | -1) => list.current?.scrollBy({ left: way * list.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const arrow = 'hidden size-11 place-items-center rounded-lg text-gray-300 hover:bg-gray-800 md:grid';
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex min-h-11 items-center"><h2 className="flex-1 text-xl font-bold">{title}</h2>
+        <button type="button" className={arrow} onClick={() => move(-1)} aria-label={`${title}: back`}><ChevronLeft size={22} aria-hidden /></button>
+        <button type="button" className={arrow} onClick={() => move(1)} aria-label={`${title}: more`}><ChevronRight size={22} aria-hidden /></button>
+      </div>
+      <ul ref={list} className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pt-2 pb-3 *:w-36 *:shrink-0 *:snap-start sm:*:w-44 md:-mx-8 md:scroll-px-8 md:px-8">{children}</ul>
+    </section>
+  );
+}
+const Waiting = () => <>{Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden><div className="aspect-square animate-pulse rounded-xl bg-gray-800" /><div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-gray-800" /></li>)}</>;
+
+type Albums = DiscoverData['albums'];
+const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} image={a.image} status={a.status} />);
+const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
+const shown = (s: RequestList['requests'][number]['status']): ItemStatus => (s === 'approved' || s === 'sent' || s === 'needs_match' ? 'requested' : s === 'declined' || s === 'failed' ? null : s);
+
+export function Discover() {
+  const stale = { staleTime: 5 * 60_000 };
+  const home = useQuery({ queryKey: ['discover'], queryFn: () => api<DiscoverData & { genres: { id: number; name: string }[] }>('/discover'), ...stale });
+  const fresh = useQuery({ queryKey: ['discover', 'new'], queryFn: () => api<{ albums: Albums }>('/discover/new'), ...stale });
+  const recent = useQuery({ queryKey: ['requests', 'recent'], queryFn: () => api<RequestList>('/requests?limit=12') });
+  return (
+    <>
+      {!!recent.data?.requests.length && <Row title="Recent requests">{recent.data.requests.map((r) => <MusicCard key={r.id} to={`/${r.kind}/${r.deezerId}`} title={r.title} detail={r.kind === 'album' ? r.artist : 'Artist'} image={r.image} round={r.kind === 'artist'} status={shown(r.status)} />)}</Row>}
+      {home.isError ? <div className="mx-auto mt-10 max-w-md space-y-4"><Problem error={home.error} /><button type="button" className="button-quiet w-full" onClick={() => home.refetch()}>Try again</button></div> : <>
+        <Row title="Popular albums">{home.data ? albumCards(home.data.albums) : <Waiting />}</Row>
+        {/* Left out when there is nothing to show, because the rest of the page still works. */}
+        {!fresh.isError && fresh.data?.albums.length !== 0 && <Row title="New releases">{fresh.data ? albumCards(fresh.data.albums) : <Waiting />}</Row>}
+        <Row title="Popular artists">{home.data ? artistCards(home.data.artists) : <Waiting />}</Row>
+        {home.data && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Genres</h2><ul className="flex flex-wrap gap-3">{home.data.genres.map((g) => <li key={g.id}><Link to={`/genre/${g.id}`} className="button-quiet">{g.name}</Link></li>)}</ul></section>}
+      </>}
+    </>
+  );
+}
+
+export function GenrePage() {
+  const { id = '' } = useParams();
+  const q = useQuery({ queryKey: ['discover', 'genre', id], queryFn: () => api<GenreData>(`/discover/genres/${id}`), staleTime: 5 * 60_000 });
+  if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
+  return (
+    <>
+      <Link to="/" className="mt-[max(0.75rem,env(safe-area-inset-top))] -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-gray-300 hover:text-white"><ArrowLeft size={20} aria-hidden />Discover</Link>
+      <h1 className="mt-2 text-3xl font-bold">{q.data.name}</h1>
+      {q.data.artists.length > 0 && <Row title="Popular artists">{artistCards(q.data.artists)}</Row>}
+      {q.data.albums.length > 0 && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Popular albums</h2><ul className={GRID}>{albumCards(q.data.albums)}</ul></section>}
+      {!q.data.artists.length && !q.data.albums.length && <p className="pt-12 text-center text-gray-300">There is nothing popular here right now.</p>}
+    </>
+  );
+}

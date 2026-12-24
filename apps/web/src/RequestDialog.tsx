@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, canManage, type LidarrChoice, type MyRequests, type RequestOptions, type User } from './api.ts';
+import { api, can, type LidarrChoice, type MyRequests, type RequestOptions, type User } from './api.ts';
 import { LidarrFields, Problem, refreshRequests, Sheet } from './ui.tsx';
 
 export interface Wanted { kind: 'album' | 'artist'; id: number; title: string; artist: string; image: string; albumCount?: number }
@@ -9,17 +9,17 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function RequestForm({ item, user, close }: { item: Wanted; user: User; close: () => void }) {
   const client = useQueryClient();
-  const manage = canManage(user);
+  const choose = can(user, 'request.options');
   const [monitor, setMonitor] = useState<'all' | 'future'>('all');
   const [changed, setChanged] = useState<LidarrChoice>({});
-  const options = useQuery({ queryKey: ['request-options'], queryFn: () => api<RequestOptions>('/request-options'), enabled: manage });
+  const options = useQuery({ queryKey: ['request-options'], queryFn: () => api<RequestOptions>('/request-options'), enabled: choose });
   const mine = useQuery({ queryKey: ['my-requests'], queryFn: () => api<MyRequests>('/me/requests'), staleTime: 0 });
   const send = useMutation({
     mutationFn: () => api('/requests', { method: 'POST', body: { kind: item.kind, id: item.id, ...(item.kind === 'artist' ? { monitor } : {}), ...(Object.keys(changed).length ? { options: changed } : {}) } }),
     onSuccess: () => { close(); return refreshRequests(client); },
   });
   const limit = mine.data?.limit;
-  const straightAway = mine.data?.autoApprove === 'all' || (mine.data?.autoApprove === 'albums' && item.kind === 'album');
+  const straightAway = can(user, item.kind === 'album' ? 'auto.albums' : 'auto.artists');
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); send.mutate(); }} className="space-y-5">
@@ -34,7 +34,7 @@ function RequestForm({ item, user, close }: { item: Wanted; user: User; close: (
           ))}
         </fieldset>
       )}
-      {manage && options.data && (
+      {choose && options.data && (
         <details className="rounded-lg border border-gray-600 px-4">
           <summary className="flex min-h-11 cursor-pointer items-center font-medium">Change Lidarr options</summary>
           <div className="space-y-4 pb-4">
@@ -43,8 +43,8 @@ function RequestForm({ item, user, close }: { item: Wanted; user: User; close: (
           </div>
         </details>
       )}
-      {manage && options.isError && <p className="text-sm text-amber-200">{options.error.message} You can still send this request, and it will wait until Lidarr is ready.</p>}
-      {!manage && mine.data && limit?.left !== 0 && <p className="text-sm text-gray-300">{straightAway ? 'This will be added straight away.' : 'An admin will look at your request before it is downloaded.'}</p>}
+      {choose && options.isError && <p className="text-sm text-amber-200">{options.error.message} You can still send this request, and it will wait until Lidarr is ready.</p>}
+      {mine.data && limit?.left !== 0 && <p className="text-sm text-gray-300">{straightAway ? 'This will be added straight away.' : 'Someone will look at your request before it is downloaded.'}</p>}
       {limit && (limit.left > 0
         ? <p className="text-sm text-gray-300">You have {plural(limit.left, 'request')} left. Your limit is {limit.count} every {plural(limit.days, 'day')}.</p>
         : <p className="text-sm text-amber-200">You have used all {plural(limit.count, 'request')} for the last {plural(limit.days, 'day')}. Try again later.</p>)}
