@@ -18,6 +18,8 @@ docker logs encorr
 
 Copy the setup code from the log, open http://localhost:5056 and create the admin account. The code changes at every restart and stops working once the admin exists.
 
+On Unraid, follow [Encorr on Unraid](docs/unraid.md) instead.
+
 To use it from outside your home, read [Opening Encorr to the internet](docs/internet.md) first.
 
 | Setting | Meaning |

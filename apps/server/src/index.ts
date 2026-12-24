@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
 import { createApp } from './app.ts';
 import { createSetupCode } from './auth/routes.ts';
 import { createStore } from './auth/store.ts';
-import { loadConfig } from './config.ts';
+import { loadConfig, type Config } from './config.ts';
 import { openDb } from './db.ts';
 import { createFreshReleases } from './discover/discover.ts';
 import { createGenres } from './discover/genres.ts';
@@ -19,7 +20,12 @@ import { createRequests } from './requests/store.ts';
 import { createWorker } from './requests/worker.ts';
 import { createSecrets, loadKey } from './secrets.ts';
 
-const config = loadConfig();
+let config: Config;
+try { config = loadConfig(); } catch (e) {
+  // A wrong setting is for the person who set it, so say it without the code around it.
+  console.error(e instanceof z.ZodError ? e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n') : (e as Error).message);
+  process.exit(1);
+}
 const db = openDb(config.dbPath);
 const store = createStore(db);
 const setupCode = createSetupCode();

@@ -33,6 +33,8 @@ COPY apps/server/package.json apps/server/
 COPY apps/server/src apps/server/src
 COPY packages/shared packages/shared
 COPY --from=build /app/apps/web/dist apps/web/dist
+# Lets Unraid users take the template straight from the image.
+COPY unraid unraid
 USER node
 VOLUME /config
 EXPOSE 5056

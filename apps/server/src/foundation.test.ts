@@ -1,4 +1,4 @@
-import { mkdtempSync, statSync } from 'node:fs';
+import { chmodSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -45,4 +45,13 @@ test('secrets: round trip, tied to their purpose, and tampering is noticed', () 
   expect(s.decrypt(stored, 'lidarr')).toBe('api-key-123');
   expect(() => s.decrypt(stored, 'plex')).toThrow();
   expect(() => s.decrypt(`${stored.slice(0, -2)}AA`, 'lidarr')).toThrow();
+});
+
+test('a folder or file it cannot write to is explained', () => {
+  const closed = dir();
+  chmodSync(closed, 0o500);
+  expect(() => loadConfig({ CONFIG_DIR: closed })).toThrow(/cannot write to .* must own/);
+  const foreign = dir();
+  writeFileSync(join(foreign, 'secret.key'), 'x', { mode: 0o000 });
+  expect(() => loadConfig({ CONFIG_DIR: foreign })).toThrow('cannot write');
 });

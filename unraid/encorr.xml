@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Encorr</Name>
+  <Repository>smokingquack/encorr:latest</Repository>
+  <Registry>https://hub.docker.com/r/smokingquack/encorr</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/DonMcD/encorr/issues</Support>
+  <Project>https://github.com/DonMcD/encorr</Project>
+  <Overview>Find music and request it through Lidarr, in the style of Seer. People search for albums, artists, songs or genres and press Request. Encorr adds the music to Lidarr with the profiles you chose. It has accounts, groups, approvals and limits, and people can sign in with Plex or single sign-on.&#xD;
+&#xD;
+First start: open this container's log and copy the setup code, then open the WebUI to create the admin account.</Overview>
+  <Category>MediaApp:Music Downloaders: Status:Beta</Category>
+  <WebUI>http://[IP]:[PORT:5056]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/DonMcD/encorr/main/apps/web/public/icon-512.png</Icon>
+  <ExtraParams>--user=99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
+  <Requires>Lidarr, and an API key from Lidarr under Settings, General.</Requires>
+  <Config Name="Web port" Target="5056" Default="5056" Mode="tcp" Description="The port you open in your browser." Type="Port" Display="always" Required="true" Mask="false">5056</Config>
+  <Config Name="App data" Target="/config" Default="/mnt/user/appdata/encorr" Mode="rw" Description="Where Encorr keeps its database and the key that unlocks saved secrets. Back up the whole folder and keep the backup private." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/encorr</Config>
+  <Config Name="Public address" Target="PUBLIC_URL" Default="" Mode="" Description="The full address people use, such as https://encorr.example.com. Leave empty if you only use Encorr at home without a reverse proxy." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="Trusted proxy" Target="TRUST_PROXY" Default="" Mode="" Description="Only with a reverse proxy: its address or Docker network as Encorr sees it, such as 172.18.0.0/16. Leave empty otherwise." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+</Container>
