@@ -1,12 +1,12 @@
 # Encorr behind an HTTPS reverse proxy. Encorr itself is not reachable from outside: only the proxy is.
 # Start it with one of the proxies, from this folder:
-#   docker compose --profile caddy up -d --build
-#   docker compose --profile nginx up -d --build
-#   docker compose --profile traefik up -d --build
+#   docker compose --profile caddy up -d
+#   docker compose --profile nginx up -d
+#   docker compose --profile traefik up -d
 # Change encorr.example.com to your own address here and in the file of the proxy you chose.
 services:
   encorr:
-    build: { context: ../.., dockerfile: docker/Dockerfile }
+    image: smokingquack/encorr:latest
     restart: unless-stopped
     # No "ports" on purpose. Anyone who could go around the proxy could pretend to be any address.
     environment:

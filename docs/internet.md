@@ -7,15 +7,16 @@ Encorr needs a reverse proxy in front of it that provides HTTPS. Without HTTPS, 
 You need a domain name that points to your server, and ports 80 and 443 open to it. The files are in [docker/proxy](../docker/proxy).
 
 1. Replace `encorr.example.com` with your own address in `compose.yml` and in the file for the proxy you want.
-2. From the `docker/proxy` folder, start one of them:
+2. While the image on Docker Hub is private, run `docker login -u smokingquack` on the server once.
+3. From the `docker/proxy` folder, start one of them:
 
    | Proxy | Command | Its file | Certificate |
    |---|---|---|---|
-   | Caddy, the simplest | `docker compose --profile caddy up -d --build` | `Caddyfile` | Automatic |
-   | Nginx | `docker compose --profile nginx up -d --build` | `nginx.conf` | Your own, in `certs` |
-   | Traefik | `docker compose --profile traefik up -d --build` | `traefik-encorr.yml`, and your email in `traefik.yml` | Automatic |
+   | Caddy, the simplest | `docker compose --profile caddy up -d` | `Caddyfile` | Automatic |
+   | Nginx | `docker compose --profile nginx up -d` | `nginx.conf` | Your own, in `certs` |
+   | Traefik | `docker compose --profile traefik up -d` | `traefik-encorr.yml`, and your email in `traefik.yml` | Automatic |
 
-3. Run `docker compose logs encorr`, copy the setup code, open your address and create the admin account.
+4. Run `docker compose logs encorr`, copy the setup code, open your address and create the admin account.
 
 This starts a new, empty Encorr. To keep an existing one, [back it up and restore it](backup.md) into the new one.
 

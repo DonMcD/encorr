@@ -27,9 +27,11 @@ docker start encorr
 Back up first. Then get the new version and start it:
 
 ```sh
-git pull
-docker compose -f docker/compose.example.yml up -d --build
+docker compose -f docker/compose.example.yml pull
+docker compose -f docker/compose.example.yml up -d
 ```
+
+Behind one of the example proxies, run these in `docker/proxy` instead, with your proxy's name: `docker compose --profile caddy pull`, then `docker compose --profile caddy up -d`.
 
 Encorr upgrades its database by itself. When it does, it first keeps a copy next to it, such as `encorr-before-upgrade-5.db`. Once you are happy with the new version, you can delete the copy.
 
@@ -42,4 +44,4 @@ docker stop encorr
 docker run --rm --volumes-from encorr alpine sh -c 'cd /config && test -f encorr-before-upgrade-5.db && rm -f encorr.db encorr.db-wal encorr.db-shm && mv encorr-before-upgrade-5.db encorr.db'
 ```
 
-Then start the older version.
+Then change `latest` in the compose file to the older version, such as `smokingquack/encorr:0.1.0`, and run `docker compose -f docker/compose.example.yml up -d`.

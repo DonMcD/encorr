@@ -1,6 +1,8 @@
 services:
   encorr:
-    build: { context: .., dockerfile: docker/Dockerfile }
+    image: smokingquack/encorr:latest
+    # To build it from this folder instead, replace the line above with:
+    # build: { context: .., dockerfile: docker/Dockerfile }
     container_name: encorr
     restart: unless-stopped
     ports:
