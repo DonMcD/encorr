@@ -1,3 +1,5 @@
+<img src="apps/web/public/icon.svg" alt="" width="96">
+
 # Encorr
 
 Search for music and request it through Lidarr, in the style of Seer. People search or browse, press Request, and Encorr adds the album or artist to Lidarr with the profiles you chose. It works on phones and can be added to the home screen.
