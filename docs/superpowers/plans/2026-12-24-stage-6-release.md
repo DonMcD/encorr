@@ -34,5 +34,5 @@ Accepted, and explained in `docs/internet.md`:
 ## Needs a decision
 
 - [ ] Deezer's terms
-- [ ] Licence
+- [x] Licence: MIT
 - [ ] GitHub repository, then the first run of both workflows and the first public image

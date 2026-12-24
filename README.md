@@ -46,3 +46,7 @@ npm test && npm run typecheck
 ```
 
 To include the tests that use a real Lidarr, set `LIDARR_TEST_URL` and `LIDARR_TEST_KEY`. Use a throwaway one: the tests add and remove music.
+
+## Licence
+
+[MIT](LICENSE)
