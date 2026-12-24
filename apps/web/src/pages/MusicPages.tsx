@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Info, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { api, can, type AlbumPageData, type ArtistPageData, type User } from '../api.ts';
@@ -56,6 +56,16 @@ export function AlbumPage({ user }: { user: User }) {
 
 const GROUPS = [['album', 'Albums'], ['ep', 'EPs'], ['single', 'Singles'], ['compile', 'Compilations']] as const;
 
+/** Says what is already on its way or here, so nobody asks for the whole artist without knowing. */
+function AlreadyThere({ albums }: { albums: ArtistPageData['albums'] }) {
+  const asked = albums.filter((a) => a.status === 'pending' || a.status === 'requested' || a.status === 'downloading');
+  const here = albums.filter((a) => a.status === 'available' || a.status === 'partial');
+  if (!asked.length && !here.length) return null;
+  const count = (list: typeof albums) => `${list.length} ${list.every((a) => a.type === 'album') ? 'album' : 'release'}${list.length === 1 ? '' : 's'}`;
+  const text = [asked.length && `${count(asked)} already requested`, here.length && `${count(here)} already in the library`].filter(Boolean).join(' · ');
+  return <p className="flex items-start justify-center gap-2 text-sm text-indigo-200 sm:justify-start"><Info size={18} className="mt-px shrink-0" aria-hidden />{text}</p>;
+}
+
 export function ArtistPage({ user }: { user: User }) {
   const { id = '' } = useParams();
   const [asking, setAsking] = useState(false);
@@ -70,6 +80,7 @@ export function ArtistPage({ user }: { user: User }) {
         <p className="text-sm font-medium text-indigo-300">Artist</p>
         <h1 className="text-3xl font-bold wrap-anywhere md:text-4xl">{a.name}</h1>
         {a.status ? <StatusBadge status={a.status} /> : can(user, 'request.artists') && <button type="button" className="button w-full sm:w-auto" onClick={() => setAsking(true)}><Plus size={20} aria-hidden />Request artist</button>}
+        {!a.status && <AlreadyThere albums={a.albums} />}
       </Header>
       {GROUPS.map(([type, title]) => {
         const albums = a.albums.filter((x) => x.type === type);
