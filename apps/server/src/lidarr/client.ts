@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readUpTo } from '../metadata/limit.ts';
 import type { AlbumMatch } from '../metadata/musicbrainz.ts';
 
 /** `retry` is true when the same call may work later, such as when Lidarr is restarting. */
@@ -39,6 +40,9 @@ export interface AddOptions {
   qualityProfileId: number; metadataProfileId: number; rootFolder: string; tagIds: number[]; monitorNewItems: 'all' | 'new' | 'none';
 }
 
+/** The album list of a very large library is tens of megabytes. */
+const MAX_BYTES = 250_000_000;
+
 export function createLidarr(o: { url: string; key: string; fetch?: typeof fetch }) {
   const call = o.fetch ?? fetch;
 
@@ -55,7 +59,10 @@ export function createLidarr(o: { url: string; key: string; fetch?: typeof fetch
     }
     if (res.status === 401 || res.status === 403) throw new LidarrError('Lidarr refused the API key.', true);
     if (res.status >= 300 && res.status < 400) throw new LidarrError('That address leads somewhere else. If Lidarr uses a URL base, include it, such as http://lidarr:8686/lidarr.', true);
-    const text = await res.text();
+    let raw: Buffer | null;
+    try { raw = await readUpTo(res, MAX_BYTES); } catch { throw new LidarrError('Lidarr stopped answering part of the way through.', true); }
+    if (!raw) throw new LidarrError('That address sent far more than Encorr expected.', true);
+    const text = raw.toString();
     let data: unknown = null;
     try { data = text ? JSON.parse(text) : null; } catch { throw new LidarrError('Something answered at that address, but it is not Lidarr.', true); }
     if (res.status === 400) {

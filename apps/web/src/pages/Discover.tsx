@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, type DiscoverData, type GenreData, type ItemStatus, type RequestList } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
-import { PageState, Problem } from '../ui.tsx';
+import { PageState, Problem, useTitle } from '../ui.tsx';
 
 /** A row that scrolls sideways: swipe on a phone, buttons for a mouse. */
 function Row({ title, children }: { title: string; children: ReactNode }) {
@@ -50,6 +50,7 @@ export function Discover() {
 export function GenrePage() {
   const { id = '' } = useParams();
   const q = useQuery({ queryKey: ['discover', 'genre', id], queryFn: () => api<GenreData>(`/discover/genres/${id}`), staleTime: 5 * 60_000 });
+  useTitle(q.data?.name);
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   return (
     <>

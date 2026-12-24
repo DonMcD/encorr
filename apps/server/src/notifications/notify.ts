@@ -92,7 +92,11 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
         for (const row of db.prepare('SELECT * FROM outbox WHERE next_try_at<=? ORDER BY id LIMIT 20').all(now())) {
           const c = row.channel as Channel;
           const saved = read(c);
-          const r = saved ? await deliver(c, urlOf(c, saved), JSON.parse(row.message as string)) : { ok: true, retry: false, problem: '' };
+          // One address that cannot be read must not hold up the others.
+          let url = '';
+          try { if (saved) url = urlOf(c, saved); } catch { /* said below */ }
+          const r = saved && !url ? { ok: false, retry: false, problem: 'Its saved address cannot be read. Enter it again in Settings.' }
+            : saved ? await deliver(c, url, JSON.parse(row.message as string)) : { ok: true, retry: false, problem: '' };
           const tries = (row.tries as number) + 1;
           if (r.ok || !r.retry || tries >= MAX_TRIES) {
             if (!r.ok) console.error(`A ${c} notification was dropped. ${r.problem}`);

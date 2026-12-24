@@ -165,7 +165,19 @@ describe('when things go wrong', () => {
     s.lidarr.albums = [];
     await s.worker.scanLibrary();
     expect(s.requests.get(id)!.status).toBe('failed');
+    expect(s.told).toEqual(['available: In Rainbows']);
     expect(s.ask()).not.toBe(id);
+  });
+  test('removed from Lidarr while people wait for it: they are told', async () => {
+    const s = setup();
+    s.ask();
+    await s.worker.sendDue();
+    s.lidarr.albums = [];
+    await s.worker.checkActive();
+    expect(s.told).toEqual([]);
+    s.pass(11 * MINUTE);
+    await s.worker.checkActive();
+    expect(s.told).toEqual(['problem: In Rainbows']);
   });
 });
 

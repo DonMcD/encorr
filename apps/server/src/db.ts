@@ -1,4 +1,4 @@
-import { chmodSync } from 'node:fs';
+import { chmodSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 /** Each entry runs once, in order. Never edit one that has been released: add another. */
@@ -145,6 +145,18 @@ export function transaction<T>(db: Db, work: () => T): T {
   }
 }
 
+/** Older versions of Encorr cannot read an upgraded database, so this copy is the way back. */
+function keepCopy(db: Db, copy: string) {
+  if (existsSync(copy)) return;
+  // Named properly only when complete, so a half-written copy is never mistaken for a good one.
+  const part = `${copy}.part`;
+  rmSync(part, { force: true });
+  db.prepare('VACUUM INTO ?').run(part);
+  chmodSync(part, 0o600);
+  renameSync(part, copy);
+  console.log(`Encorr is upgrading its database. A copy from before is kept at ${copy}`);
+}
+
 export function openDb(path: string, migrations: string[] = MIGRATIONS): Db {
   const db = new DatabaseSync(path);
   if (path !== ':memory:') chmodSync(path, 0o600);
@@ -154,6 +166,7 @@ export function openDb(path: string, migrations: string[] = MIGRATIONS): Db {
     db.close();
     throw new Error('This database was made by a newer version of Encorr. Update Encorr, or restore an older backup.');
   }
+  if (version > 0 && version < migrations.length && path !== ':memory:') keepCopy(db, `${path.replace(/\.db$/, '')}-before-upgrade-${version}.db`);
   for (let v = version; v < migrations.length; v++) {
     transaction(db, () => db.exec(`${migrations[v]}; PRAGMA user_version=${v + 1}`));
   }

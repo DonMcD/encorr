@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, can, type AlbumPageData, type ArtistPageData, type User } from '../api.ts';
 import { Art, GRID, MusicCard, StatusBadge, TYPES } from '../components.tsx';
 import { RequestDialog } from '../RequestDialog.tsx';
-import { PageState } from '../ui.tsx';
+import { PageState, useTitle } from '../ui.tsx';
 
 const minutes = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const long = (iso: string) => (/^[1-9]\d{3}-\d\d-\d\d$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: 'UTC' }) : '');
@@ -27,6 +27,7 @@ export function AlbumPage({ user }: { user: User }) {
   const { id = '' } = useParams();
   const [asking, setAsking] = useState(false);
   const q = useQuery({ queryKey: ['album', id], queryFn: () => api<AlbumPageData>(`/albums/${id}`) });
+  useTitle(q.data?.title);
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   const a = q.data;
   return (
@@ -59,6 +60,7 @@ export function ArtistPage({ user }: { user: User }) {
   const { id = '' } = useParams();
   const [asking, setAsking] = useState(false);
   const q = useQuery({ queryKey: ['artist', id], queryFn: () => api<ArtistPageData>(`/artists/${id}`) });
+  useTitle(q.data?.name);
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   const a = q.data;
   const albumCount = a.albums.filter((x) => x.type === 'album').length;

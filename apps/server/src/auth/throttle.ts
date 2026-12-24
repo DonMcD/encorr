@@ -1,14 +1,15 @@
 import { isIPv6 } from 'node:net';
 
-/** Counts attempts in a moving window. `hit` returns the seconds to wait, or 0 when allowed. */
+/** Counts attempts in a moving window. `hit` returns the seconds to wait, or 0 when allowed. `cost` counts one attempt as several. */
 export function createThrottle(max: number, windowMs: number, now: () => number = Date.now) {
   const seen = new Map<string, number[]>();
   return {
-    hit(key: string): number {
+    hit(key: string, cost = 1): number {
       const t = now();
       const recent = (seen.get(key) ?? []).filter((x) => x > t - windowMs);
-      if (recent.length >= max) return Math.max(1, Math.ceil((recent[0]! + windowMs - t) / 1000));
-      recent.push(t);
+      const over = recent.length + cost - max;
+      if (over > 0) return Math.max(1, Math.ceil(((recent[over - 1] ?? t) + windowMs - t) / 1000));
+      for (let i = 0; i < cost; i++) recent.push(t);
       seen.delete(key);
       seen.set(key, recent);
       // Oldest entries go first, so made-up addresses cannot fill the memory.

@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { History, Search } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
+import { useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { api, type SearchItem, type SearchResult } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
-import { Problem } from '../ui.tsx';
+import { forgetSearches, recentSearches, rememberSearch } from '../recent.ts';
+import { Problem, useTitle } from '../ui.tsx';
 import { Discover } from './Discover.tsx';
 
 const detail = (i: SearchItem) =>
@@ -18,11 +19,36 @@ function Section({ title, items }: { title: string; items: SearchItem[] }) {
 /** Opening the keyboard at once would hide the page on a phone. */
 const HAS_KEYBOARD = matchMedia('(pointer: fine)').matches;
 
-export function SearchPage() {
+/** The card nearest in the direction of an arrow key, judged by where the cards are on the screen. */
+function neighbour(cards: HTMLElement[], from: HTMLElement, key: string): HTMLElement | undefined {
+  const i = cards.indexOf(from);
+  if (key === 'ArrowRight') return cards[i + 1];
+  if (key === 'ArrowLeft') return cards[i - 1];
+  const here = from.getBoundingClientRect();
+  const away = (c: HTMLElement) => { const r = c.getBoundingClientRect(); return [(key === 'ArrowDown' ? r.top - here.top : here.top - r.top), Math.abs(r.left - here.left)] as const; };
+  // Cards in one row can differ by a pixel or two.
+  return cards.filter((c) => away(c)[0] > 20).toSorted((a, b) => { const [x, y] = [away(a), away(b)]; return Math.abs(x[0] - y[0]) > 20 ? x[0] - y[0] : x[1] - y[1]; })[0];
+}
+
+export function SearchPage({ userId }: { userId: number }) {
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
   const [q, setQ] = useState(text.trim());
   const input = useRef<HTMLInputElement>(null);
+  const found = useRef<HTMLDivElement>(null);
+  const [recent, setRecent] = useState(() => recentSearches(userId));
+  useTitle(q ? `“${q}”` : 'Discover');
+
+  // Pressing Discover, or going back, changes the address without leaving this page.
+  const { key } = useLocation();
+  const how = useNavigationType();
+  useEffect(() => {
+    if (how === 'REPLACE') return;
+    const next = params.get('q') ?? '';
+    setText(next);
+    setQ(next);
+    // Only a new visit counts, not the address following what is typed.
+  }, [key]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -43,6 +69,15 @@ export function SearchPage() {
     return () => removeEventListener('keydown', onKey);
   }, []);
 
+  const remember = () => { rememberSearch(userId, text); setRecent(recentSearches(userId)); };
+  const onArrow = (e: KeyPress<HTMLElement>) => {
+    if (!e.key.startsWith('Arrow') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const cards = [...(found.current?.querySelectorAll('a') ?? [])];
+    const from = e.target as HTMLElement;
+    const next = from === input.current ? (e.key === 'ArrowDown' ? cards[0] : undefined) : neighbour(cards, from, e.key);
+    if (next) { e.preventDefault(); next.focus(); next.scrollIntoView({ block: 'nearest' }); } else if (e.key === 'ArrowUp' && from !== input.current) { e.preventDefault(); input.current?.focus(); }
+  };
+
   const results = useQuery({
     queryKey: ['search', q], enabled: q !== '', placeholderData: keepPreviousData, staleTime: 60_000,
     queryFn: ({ signal }) => api<SearchResult>(`/search?${new URLSearchParams({ q, limit: '12' })}`, { signal }),
@@ -59,7 +94,7 @@ export function SearchPage() {
         <label className="relative block">
           <span className="sr-only">Search artists, albums and songs</span>
           <Search size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} maxLength={200} autoComplete="off" autoFocus={HAS_KEYBOARD}
+          <input ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') remember(); else onArrow(e); }} enterKeyHint="search" maxLength={200} autoComplete="off" autoFocus={HAS_KEYBOARD}
             placeholder="Search artists, albums and songs" className="min-h-12 w-full rounded-full border border-gray-600 bg-gray-800 pr-4 pl-12 text-base placeholder:text-gray-400" />
         </label>
       </div>
@@ -69,8 +104,16 @@ export function SearchPage() {
         {r?.partial && <p className="pt-4">Search is busy, so some results are missing.</p>}
       </div>
       {q && results.isError && <div className="mx-auto max-w-md space-y-4 pt-16"><Problem error={results.error} /><button type="button" className="button-quiet w-full" onClick={() => results.refetch()}>Try again</button></div>}
+      {!q && !text && recent.length > 0 && (
+        <section aria-label="Recent searches" className="mt-4 flex flex-wrap items-center gap-2">
+          <History size={20} className="mr-1 text-gray-400" aria-hidden />
+          {recent.map((s) => <button key={s} type="button" className="button-quiet max-w-full" onClick={() => setText(s)}><span className="truncate">{s}</span></button>)}
+          <button type="button" className="min-h-11 rounded-lg px-3 text-sm text-gray-300 underline-offset-4 hover:underline" onClick={() => { forgetSearches(userId); setRecent([]); input.current?.focus(); }}>Clear<span className="sr-only"> recent searches</span></button>
+        </section>
+      )}
       {!q && <Discover />}
-      <div className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{sections && order.map((k) => sections[k])}</div>
+      {/* Opening a result is what shows that a search was useful. */}
+      <div ref={found} onKeyDown={onArrow} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) remember(); }} className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{sections && order.map((k) => sections[k])}</div>
     </>
   );
 }

@@ -1,0 +1,15 @@
+entryPoints:
+  web:
+    address: ":80"
+    http: { redirections: { entryPoint: { to: websecure, scheme: https } } }
+  websecure:
+    address: ":443"
+# A file, rather than reading Docker, so Traefik needs no control over your containers.
+providers:
+  file: { filename: /etc/traefik/encorr.yml }
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: you@example.com
+      storage: /certs/acme.json
+      httpChallenge: { entryPoint: web }

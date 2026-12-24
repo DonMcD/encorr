@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Spend } from '../app.ts';
 import { artworkPath } from '../artwork.ts';
 import { can, type User } from '../auth/permissions.ts';
 import type {} from '../auth/routes.ts';
@@ -34,7 +35,7 @@ export interface ArtistPageData { id: number; name: string; image: string; statu
 /** Folder and profile choices are left out: people see what they asked for, not how the server is set up. */
 export type RequestView = Pick<MusicRequest, 'id' | 'kind' | 'status' | 'deezerId' | 'title' | 'artist' | 'image' | 'monitor' | 'note' | 'createdAt'> & { requestedBy: string[]; mine: boolean };
 
-export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; onChange: () => void }
+export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; onChange: () => void; spend: Spend }
 
 /** Adds what is already owned or requested to search results. */
 export function addStatuses(r: SearchResult, requests: Requests, library: Library) {
@@ -47,7 +48,7 @@ export function addStatuses(r: SearchResult, requests: Requests, library: Librar
   return { ...r, top: r.top && add(r.top), artists: r.artists.map(add), albums: r.albums.map(add), songs: r.songs.map(add) };
 }
 
-export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, onChange }: RequestRouteOptions) {
+export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, onChange, spend }: RequestRouteOptions) {
   const tell = (event: Parameters<Notifier['add']>[0], id: number) => { const r = requests.get(id); if (r) { notifier.add(event, r); void notifier.flush(); } };
   const view = (r: MusicRequest, me: User): RequestView => ({
     id: r.id, kind: r.kind, status: r.status, deezerId: r.deezerId, title: r.title, artist: r.artist, image: r.image, monitor: r.monitor, createdAt: r.createdAt,
@@ -57,7 +58,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
   });
   const creations = createThrottle(30, 60_000);
 
-  app.get('/api/albums/:id', async (req, reply) => {
+  app.get('/api/albums/:id', { preHandler: spend(1) }, async (req, reply) => {
     const p = Id.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ error: 'That album does not exist.' });
     const a = await deezer.album(p.data.id);
@@ -69,7 +70,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     } satisfies AlbumPageData;
   });
 
-  app.get('/api/artists/:id', async (req, reply) => {
+  app.get('/api/artists/:id', { preHandler: spend(2) }, async (req, reply) => {
     const p = Id.safeParse(req.params);
     if (!p.success) return reply.code(404).send({ error: 'That artist does not exist.' });
     const [artist, albums] = await Promise.all([deezer.artist(p.data.id), deezer.artistAlbums(p.data.id)]);
@@ -84,7 +85,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     } satisfies ArtistPageData;
   });
 
-  app.post('/api/requests', async (req, reply) => {
+  app.post('/api/requests', { preHandler: spend(1) }, async (req, reply) => {
     const { user } = req.session!;
     const body = Create.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'That request is not valid.' });

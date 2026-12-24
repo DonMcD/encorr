@@ -1,4 +1,5 @@
-FROM node:24-alpine AS build
+# Nothing here is compiled for one kind of processor, so both images can share these steps.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
@@ -9,7 +10,7 @@ RUN npm ci
 COPY . .
 RUN npm run build -w @encorr/web
 
-FROM node:24-alpine AS deps
+FROM --platform=$BUILDPLATFORM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
@@ -22,7 +23,9 @@ FROM node:24-alpine
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=5056 CONFIG_DIR=/config
 WORKDIR /app
 # npm is not needed to run Encorr, and removing it leaves less to attack.
-RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* \
+# Fixes for the system packages often come out before the Node image is rebuilt.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* \
  && mkdir /config && chown node:node /config
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./

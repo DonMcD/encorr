@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { api, can, type GroupDetails, type GroupInfo, type Limit, type LidarrChoice, type PeopleState, type Permission, type Person, type PersonLimit, type RequestOptions, type User } from '../api.ts';
 import { LimitFields, limitText, PermissionChecks, SECTIONS } from '../permissions.tsx';
-import { Check, Field, LidarrFields, PageState, Problem, Select, Sheet } from '../ui.tsx';
+import { Check, Field, LidarrFields, PageState, Problem, Select, Sheet, useTitle } from '../ui.tsx';
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const START: Limit = { count: 10, days: 7 };
@@ -240,6 +240,7 @@ function PeopleList({ state, me, setOpen }: { state: PeopleState; me: User; setO
 }
 
 export function PeoplePage({ me }: { me: User }) {
+  useTitle('People');
   const { section } = useParams();
   const q = useQuery({ queryKey: ['people'], queryFn: () => api<PeopleState>('/people') });
   const [open, setOpen] = useState<number | 'invite' | null>(null);

@@ -1,0 +1,55 @@
+# Encorr behind an HTTPS reverse proxy. Encorr itself is not reachable from outside: only the proxy is.
+# Start it with one of the proxies, from this folder:
+#   docker compose --profile caddy up -d --build
+#   docker compose --profile nginx up -d --build
+#   docker compose --profile traefik up -d --build
+# Change encorr.example.com to your own address here and in the file of the proxy you chose.
+services:
+  encorr:
+    build: { context: ../.., dockerfile: docker/Dockerfile }
+    restart: unless-stopped
+    # No "ports" on purpose. Anyone who could go around the proxy could pretend to be any address.
+    environment:
+      PUBLIC_URL: https://encorr.example.com
+      # Everything on the private network below, where only the proxy and Encorr live.
+      TRUST_PROXY: 172.30.56.0/24
+    volumes: ["encorr-config:/config"]
+    networks: [proxy, default]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  caddy:
+    profiles: [caddy]
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data"]
+    networks: [proxy]
+
+  nginx:
+    profiles: [nginx]
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    # Put your certificate in ./certs as fullchain.pem and privkey.pem. Nginx does not fetch one itself.
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro", "./certs:/etc/nginx/certs:ro"]
+    networks: [proxy]
+    depends_on: [encorr]
+
+  traefik:
+    profiles: [traefik]
+    image: traefik:3
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["./traefik.yml:/etc/traefik/traefik.yml:ro", "./traefik-encorr.yml:/etc/traefik/encorr.yml:ro", "traefik-certs:/certs"]
+    networks: [proxy]
+
+networks:
+  proxy:
+    ipam: { config: [{ subnet: 172.30.56.0/24 }] }
+
+volumes:
+  encorr-config:
+  caddy-data:
+  traefik-certs:

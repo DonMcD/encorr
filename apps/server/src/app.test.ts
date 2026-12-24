@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { artworkPath } from './artwork.ts';
-import { BusyError } from './metadata/limit.ts';
+import { BusyError, readUpTo } from './metadata/limit.ts';
 import { fakeDeezer, sameSite, testApp } from './testing.ts';
 
 test('every route refuses visitors unless it is on the public list', async () => {
@@ -117,4 +117,38 @@ test('artwork accepts IDs only', async () => {
 
 test('a mistyped rule on a route stops the server from starting', async () => {
   await expect(testApp({ extend: (app) => { app.get('/api/oops', { config: { roles: ['admin'] } as object }, async () => 1); } })).rejects.toThrow('unknown rule');
+});
+
+test('one person cannot use up the calls to Deezer that everyone shares', async () => {
+  const t = await testApp();
+  await t.addUser('a@x.io');
+  await t.addUser('b@x.io');
+  const [a, b] = [await t.as('a@x.io'), await t.as('b@x.io')];
+  const all = await Promise.all(Array.from({ length: 60 }, (_, i) => t.app.inject({ url: i % 2 ? '/api/albums/1' : '/api/artists/9', headers: a })));
+  expect(all.filter((r) => r.statusCode === 200).length).toBeLessThanOrEqual(24);
+  expect(all.at(-1)!.statusCode).toBe(429);
+  for (const url of ['/api/search?q=x', '/api/discover', '/api/discover/genres/132']) expect((await t.app.inject({ url, headers: a })).statusCode, url).toBe(429);
+  expect((await t.app.inject({ url: '/api/search?q=x', headers: b })).statusCode).toBe(200);
+});
+
+test('a request that never finishes is given up on', async () => {
+  const { app } = await testApp();
+  await app.ready();
+  expect(app.server.requestTimeout).toBe(30_000);
+  // Node mixes the two up when this one is the longer.
+  expect(app.server.headersTimeout).toBe(15_000);
+});
+
+test('an answer that is too large is dropped before it fills the memory', async () => {
+  let sent = 0;
+  const endless = () => new Response(new ReadableStream({ pull(c) { sent += 1000; c.enqueue(new Uint8Array(1000)); } }));
+  expect(await readUpTo(endless(), 5000)).toBeNull();
+  expect(sent).toBeLessThan(10_000);
+  expect(await readUpTo(new Response('x', { headers: { 'content-length': '9999' } }), 5000)).toBeNull();
+  expect(String(await readUpTo(new Response('fine'), 5000))).toBe('fine');
+  expect(String(await readUpTo(new Response(null), 5000))).toBe('');
+});
+
+test('search engines are told to stay away', async () => {
+  expect((await (await testApp()).app.inject('/api/status')).headers['x-robots-tag']).toContain('noindex');
 });

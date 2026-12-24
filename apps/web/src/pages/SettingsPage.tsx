@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { api, can, type Defaults, type LidarrOptions, type LidarrState, type User } from '../api.ts';
-import { Check, Field, PageState, Problem, Select } from '../ui.tsx';
+import { Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { NotificationSettings } from './NotificationSettings.tsx';
 import { SignInSettings } from './SignInSettings.tsx';
@@ -98,6 +98,7 @@ const SECTIONS = [
 ];
 
 export function SettingsPage({ user }: { user: User }) {
+  useTitle('Settings');
   const { section } = useParams();
   const sections = SECTIONS.filter((s) => s.show(user));
   const current = sections.find((s) => s.id === section);

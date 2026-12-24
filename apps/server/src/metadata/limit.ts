@@ -4,6 +4,20 @@ import { setTimeout as sleep } from 'node:timers/promises';
 export class BusyError extends Error {}
 export class NotFoundError extends Error {}
 
+/** Reads an answer, but gives up as soon as it is larger than `max` bytes. Null means it was too large. */
+export async function readUpTo(res: Response, max: number): Promise<Buffer | null> {
+  if (Number(res.headers.get('content-length')) > max) { await res.body?.cancel(); return null; }
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  // Leaving the loop early also closes the connection.
+  for await (const part of res.body ?? []) {
+    size += part.length;
+    if (size > max) return null;
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}
+
 /** Allows at most `count` calls in any `windowMs`. Calls that would wait longer than `maxWaitMs` fail at once. */
 export function createLimiter(count: number, windowMs: number, maxWaitMs: number) {
   let slots: number[] = [];

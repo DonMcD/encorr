@@ -46,6 +46,18 @@ describe('notifications', () => {
     expect(body.embeds[0].description).toBe('**\\@everyone \\[free\\]\\(https\\://evil.test\\) \\*\\*x\\*\\*** by Radiohead');
     expect(body.embeds[0].fields[0].value).toBe('\\<\\@123\\>');
   });
+  test('an address that cannot be read does not hold up the others', async () => {
+    const s = setup();
+    s.notifier.save('discord', DISCORD, ['pending']);
+    s.notifier.save('webhook', HOOK, ['pending']);
+    s.db.exec(`UPDATE setting SET value='{"url":"broken","events":["pending"]}' WHERE key='notify_discord'`);
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    s.notifier.add('pending', request);
+    await s.notifier.flush();
+    quiet.mockRestore();
+    expect(s.sent.map((x) => x.url)).toEqual([HOOK]);
+    expect(s.waiting()).toBe(0);
+  });
   test('wait and try again when the service is down or busy', async () => {
     const s = setup();
     s.notifier.save('discord', DISCORD, ['pending']);

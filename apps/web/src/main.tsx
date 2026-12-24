@@ -11,7 +11,7 @@ const client: QueryClient = new QueryClient({
     // The session ended elsewhere: ask again who is signed in, which brings up the sign-in page.
     onError: (e) => { if (e instanceof ApiError && e.status === 401) void client.invalidateQueries({ queryKey: ['status'] }); },
   }),
-  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500) } },
+  defaultOptions: { queries: { refetchOnWindowFocus: false, retry: (n, e) => n < 2 && !(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) } },
 });
 
 createRoot(document.getElementById('root')!).render(

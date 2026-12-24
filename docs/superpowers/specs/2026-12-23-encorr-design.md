@@ -33,7 +33,7 @@ One Docker container (amd64 and arm64), with one `/config` volume.
 
 - **Language:** TypeScript on Node 24, npm workspaces.
 - **Server:** Fastify, with Zod validation on every route and an in-process job scheduler.
-- **Web:** React + Vite, Tailwind, Radix primitives, TanStack Query; installable as a PWA.
+- **Web:** React + Vite, Tailwind, native dialogs, TanStack Query; can be added to a home screen (no offline mode).
 - **App data:** Node's built-in SQLite with numbered migrations (`/config/encorr.db`).
 
 ```
@@ -166,7 +166,7 @@ Each stage ends in something you can try. After approval, I first save this desi
 5. **Discover, Plex and OIDC.**
 6. **Release:** mobile and accessibility polish, security review, Deezer terms decision, docs, backup and upgrade testing, first public image.
 
-Do not expose Encorr to the internet before the stage 6 security review.
+The security review was done in stage 6 (2026-12-24). See the stage 6 plan for what it found.
 
 ## Verification
 

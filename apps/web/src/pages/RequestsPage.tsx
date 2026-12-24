@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api, can, type LidarrChoice, type MyRequests, type RequestList, type RequestOptions, type RequestView, type User } from '../api.ts';
 import { Art, StatusBadge } from '../components.tsx';
-import { Field, LidarrFields, PageState, Problem, refreshRequests, Sheet } from '../ui.tsx';
+import { Field, LidarrFields, PageState, Problem, refreshRequests, Sheet, useTitle } from '../ui.tsx';
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 type Act = { method?: string; path?: string; body?: unknown };
@@ -100,6 +100,7 @@ function Row({ r, user }: { r: RequestView; user: User }) {
 }
 
 export function RequestsPage({ user }: { user: User }) {
+  useTitle('Requests');
   const manage = can(user, 'requests.manage');
   const [params] = useSearchParams();
   const waiting = manage && params.get('show') === 'waiting';

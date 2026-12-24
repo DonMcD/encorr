@@ -3,6 +3,11 @@ import { CircleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { LidarrChoice, RequestOptions } from './api.ts';
 
+/** Names the browser tab after the page, which also tells screen reader users where they are. */
+export function useTitle(title: string | undefined) {
+  useEffect(() => { document.title = title ? `${title} · Encorr` : 'Encorr'; return () => { document.title = 'Encorr'; }; }, [title]);
+}
+
 export function Field({ label, hint, ...input }: { label: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (

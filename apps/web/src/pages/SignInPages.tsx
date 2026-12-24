@@ -3,9 +3,10 @@ import type { FormEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { api, type Provider } from '../api.ts';
 import { Logo } from '../App.tsx';
-import { Field, Problem } from '../ui.tsx';
+import { Field, Problem, useTitle } from '../ui.tsx';
 
 export function EntryForm({ title, intro, path, action, next, wait, others, children }: { title: string; intro: string; path: string; action: string; next?: string; wait?: boolean; others?: ReactNode; children: ReactNode }) {
+  useTitle(title);
   const client = useQueryClient();
   const navigate = useNavigate();
   const send = useMutation({

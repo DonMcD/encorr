@@ -1,0 +1,11 @@
+http:
+  routers:
+    encorr:
+      rule: Host(`encorr.example.com`)
+      entryPoints: [websecure]
+      service: encorr
+      tls: { certResolver: letsencrypt }
+  services:
+    encorr:
+      loadBalancer:
+        servers: [{ url: "http://encorr:5056" }]

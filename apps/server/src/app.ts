@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import serveStatic from '@fastify/static';
-import Fastify, { type FastifyContextConfig, type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyContextConfig, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { registerArtwork } from './artwork.ts';
 import { registerAuth, type AuthOptions } from './auth/routes.ts';
@@ -29,6 +29,8 @@ import type { Requests } from './requests/store.ts';
 import { search } from './search/search.ts';
 
 const Query = z.object({ q: z.string().max(5000).default(''), limit: z.coerce.number().int().min(1).max(25).default(10) });
+/** Counts a page's calls to Deezer against the person who opened it. */
+export type Spend = (calls: number) => (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 export interface AppRoute { method: string; url: string; config: FastifyContextConfig | undefined }
 declare module 'fastify' {
   /** Every registered route, so a test can prove that none is open by accident. */
@@ -58,7 +60,9 @@ export interface AppOptions extends AuthOptions {
 }
 
 export async function createApp(o: AppOptions) {
-  const app = Fastify({ trustProxy: o.trustProxy?.length ? o.trustProxy : false, bodyLimit: 64 * 1024, logger: false });
+  const app = Fastify({ trustProxy: o.trustProxy?.length ? o.trustProxy : false, bodyLimit: 64 * 1024,
+    // Fastify waits forever by default, which lets a few half-sent requests hold connections open.
+    requestTimeout: 30_000, http: { headersTimeout: 15_000, connectionsCheckingInterval: 5_000 }, logger: false });
   const routeList: AppRoute[] = [];
   app.decorate('routeList', routeList);
   app.addHook('onRoute', (r) => {
@@ -88,19 +92,27 @@ export async function createApp(o: AppOptions) {
     return reply.code(500).send({ error: 'Something went wrong.' });
   });
 
+  app.addHook('onRequest', async (_req, reply) => { reply.header('x-robots-tag', 'noindex, nofollow'); });
+
   const { signIn, isSecure } = registerAuth(app, o);
+  // Deezer allows the whole server 45 calls in 5 seconds. One person gets about half of that, so nobody can stop the others.
+  const lookups = createThrottle(24, 5000);
+  const spend: Spend = (calls) => async (req, reply) => {
+    const wait = lookups.hit(String(req.session!.user.id), calls);
+    if (wait) return reply.code(429).header('retry-after', wait).send({ error: `That was a lot at once. Try again in ${wait} seconds.` });
+  };
   registerSignIn(app, { ...o, signIn, isSecure });
-  registerDiscover(app, o);
+  registerDiscover(app, { ...o, spend });
   registerPeople(app, { people: o.people, store: o.store, publicUrl: o.publicUrl, signIn });
   registerNotifications(app, o);
   registerArtwork(app, o.fetch);
   const onChange = o.onChange ?? (() => {});
   registerLidarrSettings(app, { settings: o.settings, store: o.store, people: o.people, requests: o.requests, onSaved: () => { o.requests.wake(); o.onLidarrSaved?.(); onChange(); } });
-  registerRequests(app, { ...o, onChange });
+  registerRequests(app, { ...o, onChange, spend });
 
   const searches = createThrottle(60, 60_000);
   app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }));
-  app.get('/api/search', async (req, reply) => {
+  app.get('/api/search', { preHandler: spend(3) }, async (req, reply) => {
     const query = Query.safeParse(req.query);
     if (!query.success) return reply.code(400).send({ error: 'That search is not valid.' });
     // Deezer's limit is shared by the whole server, so one person cannot use it all.

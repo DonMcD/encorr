@@ -25,6 +25,11 @@ test('database: upgrades keep data, failed ones change nothing, newer ones are r
   expect(() => openDb(path, [one, 'CREATE TABLE b(x); BROKEN'])).toThrow();
   const again = openDb(path, [one, 'CREATE TABLE b(x)']);
   expect(again.prepare('SELECT x FROM a').get()?.x).toBe('kept');
+  const copy = join(path, '..', 'a-before-upgrade-1.db');
+  expect(statSync(copy).mode & 0o077).toBe(0);
+  const old = openDb(copy, [one]);
+  expect(old.prepare('SELECT x FROM a').get()?.x).toBe('kept');
+  old.close();
   again.close();
   expect(() => openDb(path, [one])).toThrow('newer version');
   expect(statSync(path).mode & 0o077).toBe(0);

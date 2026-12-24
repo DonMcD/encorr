@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api, type Connections, type Device, type User } from '../api.ts';
-import { Field, Problem } from '../ui.tsx';
+import { Field, Problem, useTitle } from '../ui.tsx';
+import { forgetSearches } from '../recent.ts';
 import { useOutside } from './SignInPages.tsx';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -48,9 +49,10 @@ function ConnectedAccounts({ data }: { data: Connections }) {
 
 export function AccountPage({ user }: { user: User }) {
   const client = useQueryClient();
+  useTitle('Account');
   const devices = useQuery({ queryKey: ['devices'], queryFn: () => api<{ sessions: Device[] }>('/me/sessions') });
   const connections = useQuery({ queryKey: ['connections'], queryFn: () => api<Connections>('/me/connections') });
-  const signOut = useMutation({ mutationFn: () => api('/auth/logout', { method: 'POST' }), onSuccess: () => { client.clear(); location.assign('/'); } });
+  const signOut = useMutation({ mutationFn: () => api('/auth/logout', { method: 'POST' }), onSuccess: () => { forgetSearches(user.id); client.clear(); location.assign('/'); } });
   const end = useMutation({ mutationFn: (id: string) => api(`/me/sessions/${id}`, { method: 'DELETE' }), onSettled: () => client.invalidateQueries({ queryKey: ['devices'] }) });
   const change = useMutation({ mutationFn: (body: unknown) => api('/me/password', { method: 'POST', body }), onSuccess: () => client.invalidateQueries({ queryKey: ['devices'] }) });
   const submit = (e: FormEvent<HTMLFormElement>) => {

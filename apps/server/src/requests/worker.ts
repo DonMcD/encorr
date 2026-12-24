@@ -114,7 +114,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
 
   async function check(r: MusicRequest, lidarr: Lidarr, queue: Awaited<ReturnType<Lidarr['queue']>>) {
     const settling = now() - (r.sentAt ?? 0) < SETTLE;
-    const gone = () => { if (!settling) requests.update(r.id, { status: 'failed', note: 'This was removed from Lidarr.' }); };
+    const gone = () => { if (!settling) become(r, 'failed', { note: 'This was removed from Lidarr.' }); };
     if (r.kind === 'artist') {
       const artist = (await lidarr.artists()).find((a) => a.foreignArtistId === r.mbid);
       if (!artist) return gone();
@@ -155,6 +155,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
     const albums = await lidarr.albums();
     library.load(albums);
     const known = new Set(albums.map((a) => a.foreignAlbumId));
+    // Quiet, because nobody is waiting for these. Clearing out Lidarr would otherwise send hundreds of messages.
     for (const r of requests.finished()) {
       if (r.kind === 'album' && !known.has(r.mbid!)) requests.update(r.id, { status: 'failed', note: 'This was removed from Lidarr.' });
     }
