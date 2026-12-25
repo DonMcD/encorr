@@ -14,12 +14,12 @@ const SHAPES = {
 } satisfies Record<string, ReactNode>;
 
 const TONES = {
-  green: { disc: 'from-emerald-300 to-emerald-500', pill: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' },
-  teal: { disc: 'from-teal-200 to-teal-400', pill: 'border-teal-300/30 bg-teal-300/10 text-teal-100' },
-  blue: { disc: 'from-sky-300 to-sky-500', pill: 'border-sky-400/30 bg-sky-400/10 text-sky-200' },
-  violet: { disc: 'from-brand-light to-brand', pill: 'border-brand/40 bg-brand/15 text-brand-light' },
-  amber: { disc: 'from-amber-200 to-amber-400', pill: 'border-amber-300/30 bg-amber-300/10 text-amber-200' },
-  red: { disc: 'from-red-300 to-red-400', pill: 'border-red-400/30 bg-red-400/10 text-red-200' },
+  green: { disc: 'from-emerald-300 to-emerald-500', pill: 'border-emerald-400/30 bg-emerald-400/10', text: 'text-emerald-200' },
+  teal: { disc: 'from-teal-200 to-teal-400', pill: 'border-teal-300/30 bg-teal-300/10', text: 'text-teal-100' },
+  blue: { disc: 'from-sky-300 to-sky-500', pill: 'border-sky-400/30 bg-sky-400/10', text: 'text-sky-200' },
+  violet: { disc: 'from-brand-light to-brand', pill: 'border-brand/40 bg-brand/15', text: 'text-brand-light' },
+  amber: { disc: 'from-amber-200 to-amber-400', pill: 'border-amber-300/30 bg-amber-300/10', text: 'text-amber-200' },
+  red: { disc: 'from-red-300 to-red-400', pill: 'border-red-400/30 bg-red-400/10', text: 'text-red-200' },
 };
 
 export function Mark({ shape, tone, className = 'size-5' }: { shape: keyof typeof SHAPES; tone: keyof typeof TONES; className?: string }) {
@@ -30,25 +30,25 @@ export function Mark({ shape, tone, className = 'size-5' }: { shape: keyof typeo
   );
 }
 
-type Badge = { label: string; shape: keyof typeof SHAPES; tone: keyof typeof TONES };
+/** `short` is for covers, where a long label does not fit. */
+type Badge = { label: string; short?: string; shape: keyof typeof SHAPES; tone: keyof typeof TONES };
 const REQUESTED: Badge = { label: 'Requested', shape: 'clock', tone: 'violet' };
 const BADGES: Record<Exclude<ItemStatus, null> | RequestStatus, Badge> = {
   available: { label: 'Available', shape: 'check', tone: 'green' },
   partial: { label: 'Partly available', shape: 'half', tone: 'teal' },
   downloading: { label: 'Downloading', shape: 'arrow', tone: 'blue' },
   requested: REQUESTED, approved: REQUESTED, sent: REQUESTED,
-  pending: { label: 'Waiting for approval', shape: 'clock', tone: 'amber' },
+  pending: { label: 'Waiting for approval', short: 'Needs approval', shape: 'clock', tone: 'amber' },
   needs_match: { label: 'Needs help', shape: 'alert', tone: 'amber' },
   declined: { label: 'Declined', shape: 'cross', tone: 'red' },
-  failed: { label: 'Failed', shape: 'alert', tone: 'red' },
+  failed: { label: 'Error', shape: 'alert', tone: 'red' },
 };
 
-/** Always a shape as well as a colour. `small` hides the words from view, but not from screen readers. */
-export function StatusBadge({ status, small }: { status: keyof typeof BADGES; small?: boolean }) {
-  const { label, shape, tone } = BADGES[status];
-  // The dark edge separates the badge from any album cover behind it.
-  if (small) return <span title={label} className="block rounded-full bg-gray-900 p-[3px] shadow-lg shadow-black/40"><Mark shape={shape} tone={tone} className="size-6.5" /><span className="sr-only">{label}</span></span>;
-  return <span className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium whitespace-nowrap ${TONES[tone].pill}`}><Mark shape={shape} tone={tone} />{label}</span>;
+/** Always words and a shape as well as a colour. `cover` is for on top of a picture, so its background is solid. */
+export function StatusBadge({ status, cover }: { status: keyof typeof BADGES; cover?: boolean }) {
+  const { label, short, shape, tone } = BADGES[status];
+  if (cover) return <span className={`inline-flex items-center gap-1.5 rounded-full bg-gray-900 py-1 pr-2.5 pl-1 text-xs font-semibold whitespace-nowrap shadow-lg shadow-black/40 ${TONES[tone].text}`}><Mark shape={shape} tone={tone} className="size-4.5" />{short ?? label}</span>;
+  return <span className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium whitespace-nowrap ${TONES[tone].pill} ${TONES[tone].text}`}><Mark shape={shape} tone={tone} />{label}</span>;
 }
 
 export function Art({ src, round, className = '' }: { src: string; round?: boolean; className?: string }) {
@@ -60,13 +60,13 @@ export function Art({ src, round, className = '' }: { src: string; round?: boole
   );
 }
 
-export function MusicCard({ to, title, detail, reason, image, round, status }: { to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus }) {
+export function MusicCard({ to, title, detail, reason, image, round, status }: { to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus | RequestStatus }) {
   return (
     <li className="min-w-0">
       <Link to={to} className={`group block rounded-xl ${round ? 'text-center' : ''}`}>
         <div className="relative transition-transform group-hover:scale-[1.03]">
           <Art src={image} round={!!round} />
-          {status && <span className="absolute top-2 right-2"><StatusBadge status={status} small /></span>}
+          {status && <span className={`absolute flex ${round ? 'inset-x-0 bottom-0 justify-center' : 'top-2 left-2'}`}><StatusBadge status={status} cover /></span>}
         </div>
         <p className="mt-2 line-clamp-2 font-semibold wrap-anywhere">{title}</p>
         {detail && <p className="line-clamp-2 text-sm text-gray-400 wrap-anywhere">{detail}</p>}

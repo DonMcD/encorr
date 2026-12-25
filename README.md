@@ -93,18 +93,18 @@ Enter the setup code, your name, your email and a password. This first account i
 
 That's it. Search for an album you love and press **Request**.
 
-## What the symbols mean
+## What the labels mean
 
-| Symbol | Meaning |
+| Label | Meaning |
 |---|---|
-| 🟣 Clock | Requested. Lidarr is looking for it |
-| 🟡 Clock | Waiting for someone to approve it |
-| 🔵 Arrow | Downloading |
-| 🟢 Tick | Ready to play |
-| 🌓 Half circle | Some of the music is there |
-| 🟡 Exclamation mark | Needs help from an admin to find the right album |
-| 🔴 Exclamation mark | Failed. An admin can try again |
-| 🔴 Cross | Declined |
+| 🟣 **Requested** | Lidarr is looking for it |
+| 🟡 **Waiting for approval** | Someone has to approve it first. Covers say **Needs approval** |
+| 🔵 **Downloading** | On its way |
+| 🟢 **Available** | Ready to play |
+| 🟢 **Partly available** | Some of the music is there |
+| 🟡 **Needs help** | An admin has to find the right album |
+| 🔴 **Error** | It didn't work. An admin can try again |
+| 🔴 **Declined** | An admin said no |
 
 ## Invite people
 

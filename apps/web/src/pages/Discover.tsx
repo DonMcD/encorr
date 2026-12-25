@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type ItemStatus, type RequestList } from '../api.ts';
+import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type RequestList } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { PageState, Problem, useTitle } from '../ui.tsx';
 
@@ -26,7 +26,6 @@ const Waiting = () => <>{Array.from({ length: 8 }, (_, i) => <li key={i} aria-hi
 type Albums = DiscoverData['albums'];
 const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} image={a.image} status={a.status} />);
 const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
-const shown = (s: RequestList['requests'][number]['status']): ItemStatus => (s === 'approved' || s === 'sent' || s === 'needs_match' ? 'requested' : s === 'declined' || s === 'failed' ? null : s);
 
 export function GenreLinks({ genres }: { genres: GenreLink[] }) {
   return <ul className="flex flex-wrap gap-3">{genres.map((g) => <li key={g.id}><Link to={`/genre/${encodeURIComponent(g.id)}`} className="button-quiet">{g.name}</Link></li>)}</ul>;
@@ -61,7 +60,7 @@ export function Discover() {
   const recent = useQuery({ queryKey: ['requests', 'recent'], queryFn: () => api<RequestList>('/requests?limit=12') });
   return (
     <>
-      {!!recent.data?.requests.length && <Row title="Recent requests">{recent.data.requests.map((r) => <MusicCard key={r.id} to={`/${r.kind}/${r.deezerId}`} title={r.title} detail={r.kind === 'album' ? r.artist : 'Artist'} image={r.image} round={r.kind === 'artist'} status={shown(r.status)} />)}</Row>}
+      {!!recent.data?.requests.length && <Row title="Recent requests">{recent.data.requests.map((r) => <MusicCard key={r.id} to={`/${r.kind}/${r.deezerId}`} title={r.title} detail={r.kind === 'album' ? r.artist : 'Artist'} image={r.image} round={r.kind === 'artist'} status={r.status} />)}</Row>}
       <ForYou />
       {home.isError ? <div className="mx-auto mt-10 max-w-md space-y-4"><Problem error={home.error} /><button type="button" className="button-quiet w-full" onClick={() => home.refetch()}>Try again</button></div> : <>
         <Row title="Popular albums">{home.data ? albumCards(home.data.albums) : <Waiting />}</Row>
