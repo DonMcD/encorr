@@ -6,3 +6,6 @@ dist/
 *.log
 .playwright-mcp/
 docker/proxy/certs/
+# The original brand files. The app has its own copies in apps/web/public.
+/encorr-brand/
+/encorr-brand.zip
