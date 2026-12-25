@@ -35,9 +35,6 @@ You need:
 
 Using Unraid? Follow the [Unraid guide](docs/unraid.md) instead of the steps below.
 
-> [!NOTE]
-> The Encorr image is private for now. You need a Docker Hub account that has been given access to it. Run `docker login` once before you install.
-
 ## Install
 
 ### 1. Make a folder with one file in it
