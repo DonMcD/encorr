@@ -4,7 +4,7 @@ import { PASSWORD, sameSite, testApp } from '../testing.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 import { createSetupCode } from './routes.ts';
 import { createStore, LastAdminError } from './store.ts';
-import { addressKey, createThrottle } from './throttle.ts';
+import { createThrottle } from './throttle.ts';
 
 describe('passwords', () => {
   test('verify, and differ each time', async () => {
@@ -28,12 +28,6 @@ describe('throttle', () => {
     expect([th.hit('a'), th.hit('a'), th.hit('a'), th.hit('b')]).toEqual([0, 0, 10, 0]);
     t = 10_001;
     expect(th.hit('a')).toBe(0);
-  });
-  test('groups IPv6 by network', () => {
-    expect(addressKey('2001:db8:1:2::1')).toBe(addressKey('2001:db8:1:2:ffff::9'));
-    expect(addressKey('2001:db8:1:2::1')).not.toBe(addressKey('2001:db8:1:3::1'));
-    expect(addressKey('::ffff:10.0.0.1')).toBe('10.0.0.1');
-    expect(addressKey('::1')).toBe('0:0:0:0::/64');
   });
 });
 
@@ -59,7 +53,7 @@ describe('setup', () => {
   });
   test('guessing the code is limited', async () => {
     const t = await testApp();
-    for (let i = 0; i < 10; i++) await post(t, { ...body, code: `X${i}` });
+    for (let i = 0; i < 60; i++) await post(t, { ...body, code: `X${i}` });
     expect((await post(t, body)).statusCode).toBe(429);
   });
   test('explains what is wrong', async () => {
@@ -85,20 +79,44 @@ describe('sign-in', () => {
     expect(answers[0]!.statusCode).toBe(401);
     expect((await t.login('A@X.IO')).statusCode).toBe(200);
   });
-  test('stops repeated guesses, and a faked forwarded address does not help', async () => {
+  test('stops repeated guesses at an account, wherever they come from', async () => {
     const t = await testApp();
     await t.addUser('a@x.io');
-    for (let i = 0; i < 8; i++) await t.login('a@x.io', 'wrong', '10.0.0.1', { 'x-forwarded-for': `1.1.1.${i}` });
-    const res = await t.login('a@x.io', PASSWORD, '10.0.0.1', { 'x-forwarded-for': '9.9.9.9' });
+    await t.addUser('b@x.io');
+    for (let i = 0; i < 10; i++) expect((await t.login('a@x.io', 'wrong', `10.0.0.${i}`, { 'x-forwarded-for': `1.1.1.${i}` })).statusCode).toBe(401);
+    const res = await t.login('a@x.io', PASSWORD, '10.0.1.1', { 'x-forwarded-for': '9.9.9.9' });
     expect(res.statusCode).toBe(429);
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
-    expect((await t.login('a@x.io', PASSWORD, '10.0.0.2')).statusCode).toBe(200);
+    expect((await t.login('b@x.io')).statusCode).toBe(200);
   });
-  test('a trusted proxy passes on the real address', async () => {
-    const t = await testApp({ trustProxy: ['10.0.0.1'] });
+  test('a stranger cannot lock someone out of a device they have used', async () => {
+    const t = await testApp();
     await t.addUser('a@x.io');
-    await t.login('a@x.io', PASSWORD, '10.0.0.1', { 'x-forwarded-for': '6.6.6.6, 7.7.7.7' });
-    expect(t.db.prepare('SELECT ip FROM session').get()?.ip).toBe('7.7.7.7');
+    await t.addUser('b@x.io');
+    const device = async (email: string) => { const c = (await t.login(email)).cookies.find((x) => x.name === 'encorr-device')!; return { cookie: `${c.name}=${c.value}` }; };
+    const [mine, other] = [await device('a@x.io'), await device('b@x.io')];
+    for (let i = 0; i < 10; i++) await t.login('a@x.io', 'wrong');
+    expect((await t.login('a@x.io')).statusCode).toBe(429);
+    // Knowing a different account, or making the cookie up, does not help.
+    expect((await t.login('a@x.io', PASSWORD, '10.0.0.1', other)).statusCode).toBe(429);
+    expect((await t.login('a@x.io', PASSWORD, '10.0.0.1', { cookie: 'encorr-device=1.made-up' })).statusCode).toBe(429);
+    // The cookie alone gives no access, and has a limit of its own.
+    expect((await t.app.inject({ url: '/api/me/sessions', headers: mine })).statusCode).toBe(401);
+    expect((await t.login('a@x.io', PASSWORD, '10.0.0.1', mine)).statusCode).toBe(200);
+    for (let i = 0; i < 9; i++) await t.login('a@x.io', 'wrong', '10.0.0.1', mine);
+    expect((await t.login('a@x.io', PASSWORD, '10.0.0.1', mine)).statusCode).toBe(429);
+  });
+  test('guessing across many accounts is limited too', async () => {
+    const t = await testApp();
+    const codes = (await Promise.all(Array.from({ length: 61 }, (_, i) => t.login(`n${i}@x.io`, 'wrong')))).map((r) => r.statusCode);
+    expect(codes.filter((c) => c === 429)).toHaveLength(1);
+  });
+  test('shows the real address behind a proxy at home, and ignores claims from the internet', async () => {
+    const t = await testApp();
+    await t.addUser('a@x.io');
+    const seen = async (from: string, forwarded: string) => { await t.login('a@x.io', PASSWORD, from, { 'x-forwarded-for': forwarded }); return t.db.prepare('SELECT ip FROM session ORDER BY rowid DESC').get()?.ip; };
+    expect(await seen('172.18.0.2', '6.6.6.6, 7.7.7.7')).toBe('7.7.7.7');
+    expect(await seen('8.8.8.8', '6.6.6.6')).toBe('8.8.8.8');
   });
   test('cookies are secure over HTTPS and still work over home HTTP', async () => {
     const http = await testApp();

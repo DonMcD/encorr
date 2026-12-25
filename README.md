@@ -1,49 +1,165 @@
+<div align="center">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/logo/encorr-logo-on-dark.svg">
-  <img src="apps/web/public/logo/encorr-logo-on-light.svg" alt="Encorr" width="280">
+  <img src="apps/web/public/logo/encorr-logo-on-light.svg" alt="Encorr" width="320">
 </picture>
 
-# Encorr
+### Music requests for you, your family and your friends
 
-Search for music and request it through Lidarr, in the style of Seer. People search or browse, press Request, and Encorr adds the album or artist to Lidarr with the profiles you chose. It works on phones and can be added to the home screen.
+Find an album, press **Request**, and [Lidarr](https://lidarr.audio) does the rest.
 
-## Run it with Docker
+[Install](#install) · [Unraid](docs/unraid.md) · [Use it away from home](docs/internet.md) · [Backups](docs/backup.md) · [Help](#something-not-working)
 
-The image is `smokingquack/encorr` on Docker Hub, for Intel/AMD and ARM.
+<img src="docs/images/discover.jpg" alt="The Discover page, with recent requests and suggested albums" width="75%">&nbsp;&nbsp;<img src="docs/images/phone.jpg" alt="The same page on a phone" width="21.5%">
+
+</div>
+
+## What is Encorr?
+
+Lidarr finds and organises music, but it isn't made for sharing with other people. Encorr is a friendly website that sits in front of it. If you know Seer or Overseerr for films and TV, this is the same idea for music.
+
+- 🔎 **Easy search.** Look for artists, albums, songs or genres. Small spelling mistakes are fine.
+- 💜 **Suggestions for each person,** based on what they have requested.
+- 📱 **Made for phones.** Add it to your home screen and it works like an app.
+- 👥 **Accounts for everyone.** Choose who can request, how much, and who needs approval.
+- 🔑 **Sign in your way,** with a password, Plex or single sign-on.
+- 🔔 **Notifications** through Discord or a webhook.
+
+## Before you start
+
+You need:
+
+1. **Docker** on the computer or server that will run Encorr. If you don't have it, install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) on Windows or Mac, or [Docker Engine](https://docs.docker.com/engine/install/) on Linux.
+2. **Lidarr**, already set up and able to download music.
+
+Using Unraid? Follow the [Unraid guide](docs/unraid.md) instead of the steps below.
+
+> [!NOTE]
+> The Encorr image is private for now. You need a Docker Hub account that has been given access to it. Run `docker login` once before you install.
+
+## Install
+
+### 1. Make a folder with one file in it
+
+Make a folder called `encorr`. Inside it, create a file called `compose.yml` and paste this in:
+
+```yaml
+services:
+  encorr:
+    image: smokingquack/encorr:latest
+    container_name: encorr
+    restart: unless-stopped
+    ports:
+      - "5056:5056"
+    volumes:
+      - encorr-config:/config
+
+volumes:
+  encorr-config:
+```
+
+### 2. Start Encorr
+
+Open a terminal in that folder and run:
 
 ```sh
-docker compose -f docker/compose.example.yml up -d
+docker compose up -d
+```
+
+### 3. Get your setup code
+
+```sh
 docker logs encorr
 ```
 
-Copy the setup code from the log, open http://localhost:5056 and create the admin account. The code changes at every restart and stops working once the admin exists.
+Look for a line like `Setup code: ABCD-EFGH-JKMN` and copy the code. It proves that the server is yours.
 
-On Unraid, follow [Encorr on Unraid](docs/unraid.md) instead.
+### 4. Create your account
 
-To use it from outside your home, read [Opening Encorr to the internet](docs/internet.md) first.
+Open **http://localhost:5056** in your browser. If Encorr runs on another computer, use that computer's address instead, such as `http://192.168.1.10:5056`.
 
-| Setting | Meaning |
+Enter the setup code, your name, your email and a password. This first account is the admin.
+
+### 5. Connect Lidarr
+
+1. In Lidarr, open **Settings → General** and copy the **API Key**.
+2. In Encorr, open **Settings → Lidarr**. Enter Lidarr's address, such as `http://192.168.1.10:8686`, and paste the key.
+3. Press **Test connection**.
+4. Choose the quality, metadata profile and folder for new music, then save.
+
+> [!TIP]
+> Don't use `localhost` for Lidarr's address. Inside Docker, `localhost` means Encorr itself. Use the address of the computer that runs Lidarr.
+
+That's it. Search for an album you love and press **Request**.
+
+## What the symbols mean
+
+| Symbol | Meaning |
 |---|---|
-| `PUBLIC_URL` | The address people use. Set it to your `https://` address when using a reverse proxy |
-| `TRUST_PROXY` | Your reverse proxy's address or network. Without it, everyone behind the proxy shares one sign-in limit |
-| `CONFIG_DIR` | Where data is kept. `/config` in the container |
+| 🟣 Clock | Requested. Lidarr is looking for it |
+| 🟡 Clock | Waiting for someone to approve it |
+| 🔵 Arrow | Downloading |
+| 🟢 Tick | Ready to play |
+| 🌓 Half circle | Some of the music is there |
+| 🟡 Exclamation mark | Needs help from an admin to find the right album |
+| 🔴 Exclamation mark | Failed. An admin can try again |
+| 🔴 Cross | Declined |
 
-[Backing up and upgrading](docs/backup.md) shows how to keep your data safe.
+## Invite people
 
-## Who can do what
+Open **People** and press **Invite someone**. Choose a group, then send them the link. It works once and lasts a week.
 
-Each person is in one group. Under People → Groups, an admin chooses what each group may do, how much it may request, and its Lidarr defaults. Single permissions can be changed for one person under People → Edit.
+Each group has its own permissions and request limit, which you can change under **People → Groups**. You can also change a single person's permissions there.
 
-## Plex and single sign-on
+To let people sign in with Plex or single sign-on, open **Settings → Sign-in**.
 
-Set these up under Settings → Sign-in. Set `PUBLIC_URL` first, because both send people back to that address.
+## Use it away from home
 
-- **Plex:** press **Find my Plex server**. Only people who can use that server can sign in.
-- **OpenID Connect:** register Encorr with your service using the redirect address shown there, ending in `/signed-in`.
+> [!WARNING]
+> Never open port 5056 on your router. Encorr needs HTTPS in front of it, or strangers could read your password.
 
-Existing accounts are never joined by email address. Sign in first, then connect the other account on the Account page.
+[Opening Encorr to the internet](docs/internet.md) shows how, step by step. Cloudflare Tunnel is the easiest way.
 
-## Work on it
+## Update
+
+In your `encorr` folder, run:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Your accounts, requests and settings stay. [Backing up and upgrading](docs/backup.md) shows how to keep a copy first.
+
+## Something not working?
+
+| Problem | Try this |
+|---|---|
+| The page doesn't open | Run `docker logs encorr` and read the last lines. Check that you used port 5056 |
+| "Port is already allocated" | Something else uses port 5056. Change `"5056:5056"` to `"5057:5056"`, run `docker compose up -d`, and open port 5057 instead |
+| The setup code is refused | It changes every time Encorr restarts. Run `docker logs encorr` again and use the last one |
+| Encorr can't reach Lidarr | Use the computer's address, not `localhost`. Check that the same address opens Lidarr in your browser |
+| A request stays on "Requested" | Open that artist in Lidarr. If Lidarr can't find a download either, Encorr has to wait for it |
+| "Too many attempts" | Wait 15 minutes, or sign in from a browser you have used before |
+
+## Settings
+
+Most people don't need these. Everything else is set inside Encorr.
+
+| Setting | What it does |
+|---|---|
+| `PUBLIC_URL` | The full address people use, such as `https://encorr.example.com`. Set it when you use HTTPS, Plex or single sign-on |
+
+To set it, add this to `compose.yml` under `restart: unless-stopped`, lined up with it:
+
+```yaml
+    environment:
+      PUBLIC_URL: https://encorr.example.com
+```
+
+<details>
+<summary><b>For developers</b></summary>
 
 Needs Node 24.7 or newer.
 
@@ -55,6 +171,8 @@ npm test && npm run typecheck
 ```
 
 To include the tests that use a real Lidarr, set `LIDARR_TEST_URL` and `LIDARR_TEST_KEY`. Use a throwaway one: the tests add and remove music.
+
+</details>
 
 ## Licence
 

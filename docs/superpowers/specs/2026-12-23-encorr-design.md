@@ -119,12 +119,12 @@ Reads use `/api/v1/qualityprofile`, `/metadataprofile`, `/rootfolder` and `/tag`
 **Protections for internet exposure**
 - First-run setup requires a one-time code printed in the container log, so a stranger can't claim a new install.
 - Random session tokens, stored hashed, in `HttpOnly`, `Secure`, `SameSite=Lax` cookies. Sessions can be viewed and revoked.
-- Rate limits by IP address and by account on sign-in, invites and search. Identical error messages for unknown user and wrong password.
+- Password attempts are limited by account, not by IP address, so nothing has to be set up behind a proxy. Browsers that have signed in before get their own allowance, so a stranger cannot lock someone out of them. A short server-wide limit covers new devices. Search is limited by account. Identical error messages for unknown user and wrong password.
 - Every route requires sign-in unless explicitly listed as public, and a test enforces this. Permissions are checked on the server.
 - Origin checks on all changes, a strict content security policy, and no third-party scripts.
 - Lidarr, Plex and OIDC secrets are encrypted at rest and never returned by the API, even to admins.
 - The image proxy only accepts artwork IDs, never URLs. Only admins can set service addresses.
-- Forwarded IP headers are trusted only from configured proxies.
+- Forwarded IP headers are read only from private addresses, and the visitor's address is only shown in the activity log and device list. No limit or permission depends on it.
 - The container runs as a non-root user. CI scans dependencies and images. Admin actions go to an audit log.
 
 The docs will require HTTPS through a reverse proxy, with examples for Caddy, Nginx and Traefik.

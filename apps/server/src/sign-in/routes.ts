@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { verifyPassword } from '../auth/passwords.ts';
 import { Email, slowDown } from '../auth/routes.ts';
 import { LastAdminError, type Store } from '../auth/store.ts';
-import { addressKey, createThrottle } from '../auth/throttle.ts';
+import { createThrottle } from '../auth/throttle.ts';
 import { transaction, type Db } from '../db.ts';
 import type { People } from '../people/store.ts';
 import { PROVIDERS, SignInError, type Identities, type Proof, type Provider } from './identities.ts';
@@ -33,8 +33,8 @@ export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn
   const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr-attempt' : 'encorr-attempt');
   const cookieOptions = (req: FastifyRequest) => ({ path: '/', httpOnly: true, sameSite: 'lax' as const, secure: isSecure(req) });
 
-  const starts = createThrottle(20, 15 * MINUTE);
-  const finishes = createThrottle(30, 15 * MINUTE);
+  // Each start calls the outside service. For the whole server, and well under what `attempts` can hold.
+  const starts = createThrottle(60, MINUTE);
   const passwords = createThrottle(10, 15 * MINUTE);
   const open = { config: { public: true } };
   const admin = { config: { needs: ['admin' as const] } };
@@ -45,7 +45,7 @@ export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn
 
   /** Begins at an outside service. The answer is an address for the browser to go to. */
   app.post('/api/sign-in/:provider/start', open, async (req, reply) => {
-    const wait = starts.hit(addressKey(req.ip));
+    const wait = starts.hit('');
     if (wait) return slowDown(reply, wait);
     const which = Which.safeParse(req.params);
     const body = Start.safeParse(req.body);
@@ -102,8 +102,6 @@ export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn
   }
 
   app.post('/api/sign-in/finish', open, async (req, reply) => {
-    const wait = finishes.hit(addressKey(req.ip));
-    if (wait) return slowDown(reply, wait);
     const body = Finish.safeParse(req.body);
     const secret = req.cookies[cookieName(req)];
     const key = secret ? hash(secret) : '';

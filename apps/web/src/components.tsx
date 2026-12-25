@@ -1,26 +1,54 @@
-import { CheckCircle2, CircleDashed, Clock, Download, Music, TriangleAlert, XCircle, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Music } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ItemStatus, RequestStatus } from './api.ts';
 
-type Badge = { label: string; Icon: LucideIcon; tone: string };
-const REQUESTED: Badge = { label: 'Requested', Icon: Clock, tone: 'bg-brand text-ink' };
-const BADGES: Record<Exclude<ItemStatus, null> | RequestStatus, Badge> = {
-  available: { label: 'Available', Icon: CheckCircle2, tone: 'bg-green-700 text-white' },
-  partial: { label: 'Partly available', Icon: CircleDashed, tone: 'bg-teal-700 text-white' },
-  downloading: { label: 'Downloading', Icon: Download, tone: 'bg-sky-700 text-white' },
-  requested: REQUESTED, approved: REQUESTED, sent: REQUESTED,
-  pending: { label: 'Waiting for approval', Icon: Clock, tone: 'bg-amber-300 text-amber-950' },
-  needs_match: { label: 'Needs help', Icon: TriangleAlert, tone: 'bg-amber-300 text-amber-950' },
-  declined: { label: 'Declined', Icon: XCircle, tone: 'bg-red-800 text-white' },
-  failed: { label: 'Failed', Icon: XCircle, tone: 'bg-red-800 text-white' },
+/** Bold shapes made for the round badge, so they stay clear when small. Drawn on a 24 by 24 grid. */
+const SHAPES = {
+  check: <path d="m5.5 12.8 4.3 4.2 8.7-9.5" />,
+  arrow: <path d="M12 4.5v10M7.2 10.2 12 15l4.8-4.8M6 19.5h12" />,
+  alert: <path d="M12 5v8.2M12 18.6v.1" />,
+  clock: <path d="M12 5v7.4l4.6 2.8" />,
+  cross: <path d="m7 7 10 10M17 7 7 17" />,
+  half: <><circle cx="12" cy="12" r="7" /><path d="M12 5a7 7 0 0 1 0 14Z" fill="currentColor" /></>,
+} satisfies Record<string, ReactNode>;
+
+const TONES = {
+  green: { disc: 'from-emerald-300 to-emerald-500', pill: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' },
+  teal: { disc: 'from-teal-200 to-teal-400', pill: 'border-teal-300/30 bg-teal-300/10 text-teal-100' },
+  blue: { disc: 'from-sky-300 to-sky-500', pill: 'border-sky-400/30 bg-sky-400/10 text-sky-200' },
+  violet: { disc: 'from-brand-light to-brand', pill: 'border-brand/40 bg-brand/15 text-brand-light' },
+  amber: { disc: 'from-amber-200 to-amber-400', pill: 'border-amber-300/30 bg-amber-300/10 text-amber-200' },
+  red: { disc: 'from-red-300 to-red-400', pill: 'border-red-400/30 bg-red-400/10 text-red-200' },
 };
 
-/** Always an icon as well as a colour. `small` hides the words from view, but not from screen readers. */
+export function Mark({ shape, tone, className = 'size-5' }: { shape: keyof typeof SHAPES; tone: keyof typeof TONES; className?: string }) {
+  return (
+    <span className={`grid shrink-0 place-items-center rounded-full bg-linear-to-b text-ink ${TONES[tone].disc} ${className}`}>
+      <svg viewBox="0 0 24 24" className="size-[68%]" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{SHAPES[shape]}</svg>
+    </span>
+  );
+}
+
+type Badge = { label: string; shape: keyof typeof SHAPES; tone: keyof typeof TONES };
+const REQUESTED: Badge = { label: 'Requested', shape: 'clock', tone: 'violet' };
+const BADGES: Record<Exclude<ItemStatus, null> | RequestStatus, Badge> = {
+  available: { label: 'Available', shape: 'check', tone: 'green' },
+  partial: { label: 'Partly available', shape: 'half', tone: 'teal' },
+  downloading: { label: 'Downloading', shape: 'arrow', tone: 'blue' },
+  requested: REQUESTED, approved: REQUESTED, sent: REQUESTED,
+  pending: { label: 'Waiting for approval', shape: 'clock', tone: 'amber' },
+  needs_match: { label: 'Needs help', shape: 'alert', tone: 'amber' },
+  declined: { label: 'Declined', shape: 'cross', tone: 'red' },
+  failed: { label: 'Failed', shape: 'alert', tone: 'red' },
+};
+
+/** Always a shape as well as a colour. `small` hides the words from view, but not from screen readers. */
 export function StatusBadge({ status, small }: { status: keyof typeof BADGES; small?: boolean }) {
-  const { label, Icon, tone } = BADGES[status];
-  if (small) return <span title={label} className={`grid size-7 place-items-center rounded-full shadow-md ${tone}`}><Icon size={17} aria-hidden /><span className="sr-only">{label}</span></span>;
-  return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium whitespace-nowrap ${tone}`}><Icon size={15} aria-hidden />{label}</span>;
+  const { label, shape, tone } = BADGES[status];
+  // The dark edge separates the badge from any album cover behind it.
+  if (small) return <span title={label} className="block rounded-full bg-gray-900 p-[3px] shadow-lg shadow-black/40"><Mark shape={shape} tone={tone} className="size-6.5" /><span className="sr-only">{label}</span></span>;
+  return <span className={`inline-flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium whitespace-nowrap ${TONES[tone].pill}`}><Mark shape={shape} tone={tone} />{label}</span>;
 }
 
 export function Art({ src, round, className = '' }: { src: string; round?: boolean; className?: string }) {

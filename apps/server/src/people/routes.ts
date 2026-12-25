@@ -1,9 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { hashPassword } from '../auth/passwords.ts';
-import { Email, invalid, NewPassword, PersonName, slowDown } from '../auth/routes.ts';
+import { Email, invalid, NewPassword, PersonName } from '../auth/routes.ts';
 import { LastAdminError, type Store } from '../auth/store.ts';
-import { addressKey, createThrottle } from '../auth/throttle.ts';
 import { can, covers, effective, Exceptions } from '../auth/permissions.ts';
 import { Overrides } from '../lidarr/settings.ts';
 import { GroupDetails, PersonLimit, type People, type Person } from './store.ts';
@@ -158,19 +157,15 @@ export function registerPeople(app: FastifyInstance, o: { people: People; store:
     return { activity: rows.slice(0, q.data.limit), next: rows.length > q.data.limit ? rows[q.data.limit - 1]!.id : null };
   });
 
-  const tries = createThrottle(30, 15 * 60_000);
+  // No limit on tries: links are far too long to guess, and a wrong one costs nothing to check.
   const open = { config: { public: true } };
   app.post('/api/links/check', open, async (req, reply) => {
-    const wait = tries.hit(addressKey(req.ip));
-    if (wait) return slowDown(reply, wait);
     const body = Token.safeParse(req.body);
     const use = body.success ? people.checkLink(body.data.token) : null;
     if (!use) return reply.code(410).send({ error: GONE });
     return use.kind === 'invite' ? { kind: 'invite' } : { kind: 'reset', email: use.email };
   });
   app.post('/api/links/use', open, async (req, reply) => {
-    const wait = tries.hit(addressKey(req.ip));
-    if (wait) return slowDown(reply, wait);
     const token = Token.safeParse(req.body);
     const use = token.success ? people.checkLink(token.data.token) : null;
     if (!use) return reply.code(410).send({ error: GONE });

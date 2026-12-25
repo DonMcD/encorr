@@ -10,9 +10,8 @@ const dir = () => mkdtempSync(join(tmpdir(), 'encorr-'));
 
 test('settings: blanks use defaults, mistakes stop the start', () => {
   const CONFIG_DIR = dir();
-  expect(loadConfig({ CONFIG_DIR, PORT: '', PUBLIC_URL: '' })).toMatchObject({ port: 5056, host: '127.0.0.1', publicUrl: null, trustProxy: [] });
-  expect(loadConfig({ CONFIG_DIR, TRUST_PROXY: '10.0.0.1, 172.16.0.0/12' }).trustProxy).toEqual(['10.0.0.1', '172.16.0.0/12']);
-  for (const bad of [{ TRUST_PROXY: '*' }, { TRUST_PROXY: '0.0.0.0/0' }, { TRUST_PROXY: 'true' }, { PUBLIC_URL: 'encorr.test' }, { PORT: 'x' }]) {
+  expect(loadConfig({ CONFIG_DIR, PORT: '', PUBLIC_URL: '' })).toMatchObject({ port: 5056, host: '127.0.0.1', publicUrl: null });
+  for (const bad of [{ PUBLIC_URL: 'encorr.test' }, { PORT: 'x' }]) {
     expect(() => loadConfig({ CONFIG_DIR, ...bad }), JSON.stringify(bad)).toThrow();
   }
 });

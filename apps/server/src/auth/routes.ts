@@ -1,13 +1,14 @@
 import type {} from '@fastify/cookie';
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Oidc } from '../sign-in/oidc.ts';
 import type { Plex } from '../sign-in/plex.ts';
+import type { Secrets } from '../secrets.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
 import { can, type Permission } from './permissions.ts';
 import type { Session, Store } from './store.ts';
-import { addressKey, createThrottle } from './throttle.ts';
+import { createThrottle } from './throttle.ts';
 
 declare module 'fastify' {
   interface FastifyRequest { session: Session | null }
@@ -44,17 +45,28 @@ export const slowDown = (reply: FastifyReply, wait: number) => {
   return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
 };
 
-export interface AuthOptions { store: Store; publicUrl: URL | null; setupCode: string; plex: Pick<Plex, 'get'>; oidc: Pick<Oidc, 'get'> }
+export interface AuthOptions { store: Store; secrets: Secrets; publicUrl: URL | null; setupCode: string; plex: Pick<Plex, 'get'>; oidc: Pick<Oidc, 'get'> }
 
-export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode, plex, oidc }: AuthOptions) {
+export function registerAuth(app: FastifyInstance, { store, secrets, publicUrl, setupCode, plex, oidc }: AuthOptions) {
   const isSecure = (req: FastifyRequest) => publicUrl?.protocol === 'https:' || req.protocol === 'https';
   // The __Host- prefix makes browsers refuse the cookie unless it is secure and tied to this exact site.
   const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr' : 'encorr');
+  const deviceCookie = (req: FastifyRequest) => `${cookieName(req)}-device`;
   const cookieOptions = (req: FastifyRequest) => ({ path: '/', httpOnly: true, sameSite: 'lax' as const, secure: isSecure(req) });
 
   function signIn(req: FastifyRequest, reply: FastifyReply, userId: number) {
     const token = store.createSession(userId, req.ip, req.headers['user-agent'] ?? '');
     reply.setCookie(cookieName(req), token, { ...cookieOptions(req), maxAge: 180 * 86_400 });
+    // Kept after signing out. It gives no access, only its own allowance of password attempts.
+    reply.setCookie(deviceCookie(req), secrets.encrypt(`${userId}.${randomBytes(12).toString('base64url')}`, 'device'), { ...cookieOptions(req), maxAge: 365 * 86_400 });
+  }
+
+  /** Names this browser if it has signed in to the account before. */
+  function knownDevice(req: FastifyRequest, userId: number | undefined): string | null {
+    try {
+      const device = secrets.decrypt(req.cookies[deviceCookie(req)] ?? '', 'device');
+      return device.split('.')[0] === String(userId) ? device : null;
+    } catch { return null; }
   }
 
   app.decorateRequest('session', null);
@@ -73,17 +85,20 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
   });
 
   const QUARTER = 15 * 60_000;
-  const perAddress = createThrottle(20, QUARTER);
-  const perAccountAddress = createThrottle(8, QUARTER);
-  const perAccount = createThrottle(50, QUARTER);
-  const setupPerAddress = createThrottle(10, QUARTER);
+  // Counted by account, not by address: behind a proxy everyone can seem to share one address.
+  const perAccount = createThrottle(10, QUARTER);
+  // Separate, so a stranger's wrong guesses do not lock people out on the devices they use.
+  const perDevice = createThrottle(10, QUARTER);
+  // For the whole server, because checking a password is slow on purpose. Short, so it soon recovers.
+  const newDevices = createThrottle(60, 60_000);
+  const setups = createThrottle(60, 60_000);
   const passwordChanges = createThrottle(10, QUARTER);
 
   app.get('/api/status', { config: { public: true } }, async (req) => ({ setupNeeded: !store.hasUsers(), user: req.session?.user ?? null, plex: !!plex.get(), oidc: oidc.get()?.name ?? null }));
 
   app.post('/api/setup', { config: { public: true } }, async (req, reply) => {
     if (store.hasUsers()) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
-    const wait = setupPerAddress.hit(addressKey(req.ip));
+    const wait = setups.hit('');
     if (wait) return slowDown(reply, wait);
     const body = Setup.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
@@ -100,15 +115,15 @@ export function registerAuth(app: FastifyInstance, { store, publicUrl, setupCode
     const body = Login.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'Enter your email and password.' });
     const { email, password } = body.data;
-    const address = addressKey(req.ip);
-    const wait = perAddress.hit(address) || perAccountAddress.hit(`${email}|${address}`) || perAccount.hit(email);
-    if (wait) return slowDown(reply, wait);
     const found = store.findLogin(email);
+    const device = knownDevice(req, found?.user.id);
+    const wait = device ? perDevice.hit(device) : newDevices.hit('') || perAccount.hit(email);
+    if (wait) return slowDown(reply, wait);
     if (!(await verifyPassword(password, found?.passwordHash ?? null)) || !found) {
       store.audit('login_failed', req.ip, found?.user.id ?? null);
       return reply.code(401).send({ error: 'That email or password is not right.' });
     }
-    perAccountAddress.clear(`${email}|${address}`);
+    if (!device) perAccount.clear(email);
     store.audit('login', req.ip, found.user.id);
     signIn(req, reply, found.user.id);
     return { user: found.user };

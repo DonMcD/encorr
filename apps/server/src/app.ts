@@ -55,7 +55,6 @@ export interface AppOptions extends AuthOptions {
   /** Called when there may be new work: a request was made or the settings changed. */
   onChange?: () => void;
   onLidarrSaved?: () => void;
-  trustProxy?: string[];
   /** Folder with the built web app. */
   webDir?: string;
   fetch?: typeof fetch;
@@ -64,7 +63,9 @@ export interface AppOptions extends AuthOptions {
 }
 
 export async function createApp(o: AppOptions) {
-  const app = Fastify({ trustProxy: o.trustProxy?.length ? o.trustProxy : false, bodyLimit: 64 * 1024,
+  // Reverse proxies sit on a private network, so theirs are the only forwarded headers used. Someone at home can still fake
+  // them, so a visitor's address is only for showing in the activity log. Never base a limit or a permission on it.
+  const app = Fastify({ trustProxy: ['loopback', 'linklocal', 'uniquelocal'], bodyLimit: 64 * 1024,
     // Fastify waits forever by default, which lets a few half-sent requests hold connections open.
     requestTimeout: 30_000, http: { headersTimeout: 15_000, connectionsCheckingInterval: 5_000 }, logger: false });
   const routeList: AppRoute[] = [];

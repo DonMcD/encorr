@@ -38,7 +38,6 @@ These steps use Docker Compose. On Unraid, use [the steps for Unraid](#cloudflar
        restart: unless-stopped
        environment:
          PUBLIC_URL: https://encorr.example.com
-         TRUST_PROXY: 172.30.56.0/24
        volumes:
          - encorr-config:/config
        networks: [proxy, default]
@@ -56,7 +55,6 @@ These steps use Docker Compose. On Unraid, use [the steps for Unraid](#cloudflar
 
    networks:
      proxy:
-       ipam: { config: [{ subnet: 172.30.56.0/24 }] }
 
    volumes:
      encorr-config:
@@ -110,23 +108,23 @@ If Lidarr runs in Docker too, connect Encorr to its network, so that Encorr can 
 
 ## If you already have a reverse proxy
 
-Three things matter:
+Two things matter:
 
-- **Send the original address.** The proxy must pass on `Host`, and set `X-Forwarded-Proto` and `X-Forwarded-For`. It should replace any `X-Forwarded-For` the visitor sent.
+- **Send the original details.** The proxy must pass on `Host`, and set `X-Forwarded-Proto` and `X-Forwarded-For`. Most do this already.
 - **Set `PUBLIC_URL`** to the full `https://` address people use.
-- **Set `TRUST_PROXY`** to the address or network of the proxy, as Encorr sees it. Without it, everyone shares one sign-in limit, and one person's mistakes can lock the others out for a while. Encorr believes whatever this address says, so never list a network that visitors can reach Encorr from directly.
 
 Encorr needs its own address, such as `encorr.example.com`. It does not work in a folder such as `example.com/encorr`.
 
 ## Check it
 
 - Opening the `http://` address takes you to `https://`.
-- Settings → Activity shows visitors' real addresses. If every line shows the same address, `TRUST_PROXY` or `X-Forwarded-For` is not right.
+- Settings → Activity shows visitors' real addresses. If every line shows the same address, the proxy is not sending `X-Forwarded-For`, or reaches Encorr from a public address. Sign-in limits work either way.
 - Encorr's own port, 5056, does not answer from outside.
 
 ## Good habits
 
 - Keep Lidarr off the internet. Only Encorr needs to reach it.
 - Give the **Change Lidarr and notification settings** permission only to people you trust as much as an admin. It lets them choose which addresses your server connects to.
-- After too many wrong passwords for one account, Encorr stops password sign-in to it for up to 15 minutes. A stranger who knows someone's email could cause that on purpose. Devices already signed in, Plex and single sign-on keep working.
+- After 10 wrong passwords for one account, Encorr stops password sign-in to it from new devices for up to 15 minutes. Browsers that have signed in to that account before have their own limit, so a stranger cannot lock people out of them.
+- Encorr also limits how many sign-ins from new devices the whole server accepts each minute. Someone flooding it could hold up new sign-ins, but not people who are already signed in. If that happens, block them at your proxy.
 - Update Encorr regularly.

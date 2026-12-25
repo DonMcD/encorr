@@ -11,8 +11,6 @@ services:
     environment:
       # The address people will use, such as https://encorr.example.com
       PUBLIC_URL: ""
-      # Address of your reverse proxy, such as 172.18.0.2. Leave empty if there is none.
-      TRUST_PROXY: ""
     volumes:
       - encorr-config:/config
     read_only: true

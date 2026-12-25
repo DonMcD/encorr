@@ -27,9 +27,10 @@ Never forward Encorr's port on your router. Put it behind a reverse proxy with H
 
 1. Create a Docker network, once, with `docker network create proxynet`. Set **Network Type** to `proxynet` for both the proxy and Encorr.
 2. In the proxy, send your domain to `http://Encorr:5056`. For Nginx Proxy Manager, also turn on **Force SSL**.
-3. Find the network's address with `docker network inspect proxynet | grep Subnet`.
-4. Edit Encorr. Set **Public address** to your full `https://` address, and **Trusted proxy** to that subnet.
-5. Remove the **Web port** from Encorr, so that people can only reach it through the proxy. If you keep it, someone at home could pretend to be at another address.
+3. Edit Encorr and set **Public address** to your full `https://` address.
+4. Remove the **Web port** from Encorr, so that people can only reach it through the proxy.
+
+If your container still has a **Trusted proxy** setting from an older version, you can remove it. Encorr no longer uses it.
 
 [Opening Encorr to the internet](internet.md) lists what to check afterwards.
 

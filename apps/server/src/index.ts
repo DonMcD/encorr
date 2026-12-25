@@ -50,7 +50,7 @@ const suggestions = createSuggestions({
 const worker = createWorker({ requests, settings, library, deezer, musicBrainz, people, notifier });
 
 const app = await createApp({
-  store, setupCode, publicUrl: config.publicUrl, trustProxy: config.trustProxy,
+  store, setupCode, secrets, publicUrl: config.publicUrl,
   webDir: fileURLToPath(new URL('../../web/dist', import.meta.url)),
   deezer, settings, requests, library, people, notifier, fresh, genres, suggestions,
   db, identities: createIdentities(db), plex: createPlex(db), oidc: createOidc(db, secrets),

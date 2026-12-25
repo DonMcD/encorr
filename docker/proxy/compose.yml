@@ -8,11 +8,9 @@ services:
   encorr:
     image: smokingquack/encorr:latest
     restart: unless-stopped
-    # No "ports" on purpose. Anyone who could go around the proxy could pretend to be any address.
+    # No "ports" on purpose. People should only reach Encorr through the proxy, which provides the HTTPS.
     environment:
       PUBLIC_URL: https://encorr.example.com
-      # Everything on the private network below, where only the proxy and Encorr live.
-      TRUST_PROXY: 172.30.56.0/24
     volumes: ["encorr-config:/config"]
     networks: [proxy, default]
     read_only: true
@@ -47,7 +45,6 @@ services:
 
 networks:
   proxy:
-    ipam: { config: [{ subnet: 172.30.56.0/24 }] }
 
 volumes:
   encorr-config:
