@@ -14,17 +14,17 @@ const SHAPES = {
 } satisfies Record<string, ReactNode>;
 
 const TONES = {
-  green: { disc: 'from-emerald-300 to-emerald-500', pill: 'border-emerald-400/30 bg-emerald-400/10', text: 'text-emerald-200' },
-  teal: { disc: 'from-teal-200 to-teal-400', pill: 'border-teal-300/30 bg-teal-300/10', text: 'text-teal-100' },
-  blue: { disc: 'from-sky-300 to-sky-500', pill: 'border-sky-400/30 bg-sky-400/10', text: 'text-sky-200' },
-  violet: { disc: 'from-brand-light to-brand', pill: 'border-brand/40 bg-brand/15', text: 'text-brand-light' },
-  amber: { disc: 'from-amber-200 to-amber-400', pill: 'border-amber-300/30 bg-amber-300/10', text: 'text-amber-200' },
-  red: { disc: 'from-red-300 to-red-400', pill: 'border-red-400/30 bg-red-400/10', text: 'text-red-200' },
+  green: { disc: 'bg-emerald-400', pill: 'border-emerald-400/30 bg-emerald-400/10', text: 'text-emerald-200' },
+  teal: { disc: 'bg-teal-300', pill: 'border-teal-300/30 bg-teal-300/10', text: 'text-teal-100' },
+  blue: { disc: 'bg-sky-400', pill: 'border-sky-400/30 bg-sky-400/10', text: 'text-sky-200' },
+  violet: { disc: 'bg-brand', pill: 'border-brand/40 bg-brand/15', text: 'text-brand-light' },
+  amber: { disc: 'bg-amber-300', pill: 'border-amber-300/30 bg-amber-300/10', text: 'text-amber-200' },
+  red: { disc: 'bg-red-400', pill: 'border-red-400/30 bg-red-400/10', text: 'text-red-200' },
 };
 
 export function Mark({ shape, tone, className = 'size-5' }: { shape: keyof typeof SHAPES; tone: keyof typeof TONES; className?: string }) {
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full bg-linear-to-b text-ink ${TONES[tone].disc} ${className}`}>
+    <span className={`grid shrink-0 place-items-center rounded-full text-ink ${TONES[tone].disc} ${className}`}>
       <svg viewBox="0 0 24 24" className="size-[68%]" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{SHAPES[shape]}</svg>
     </span>
   );
