@@ -97,14 +97,14 @@ That's it. Search for an album you love and press **Request**.
 
 | Label | Meaning |
 |---|---|
-| 🟣 **Requested** | Lidarr is looking for it |
-| 🟡 **Waiting for approval** | Someone has to approve it first. Covers say **Needs approval** |
-| 🔵 **Downloading** | On its way |
-| 🟢 **Available** | Ready to play |
-| 🟢 **Partly available** | Some of the music is there |
-| 🟡 **Needs help** | An admin has to find the right album |
-| 🔴 **Error** | It didn't work. An admin can try again |
-| 🔴 **Declined** | An admin said no |
+| **Requested** | Lidarr is looking for it |
+| **Waiting for approval** | Someone has to approve it first. Covers say **Needs approval** |
+| **Downloading** | On its way |
+| **Available** | Ready to play |
+| **Partly available** | Some of the music is there |
+| **Needs help** | An admin has to find the right album |
+| **Error** | It didn't work. An admin can try again |
+| **Declined** | An admin said no |
 
 ## Invite people
 

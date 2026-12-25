@@ -1,8 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { LidarrChoice, RequestOptions } from './api.ts';
-import { Mark } from './components.tsx';
 
 /** Names the browser tab after the page, which also tells screen reader users where they are. */
 export function useTitle(title: string | undefined) {
@@ -22,7 +21,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 
 export function Problem({ error }: { error: Error | null }) {
   if (!error) return null;
-  return <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/50 bg-red-950/50 p-3 text-red-100"><Mark shape="alert" tone="red" className="mt-0.5 size-5" />{error.message}</p>;
+  return <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/50 bg-red-950/50 p-3 text-red-100"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error.message}</p>;
 }
 
 export function Select({ label, hint, value, onChange, options }: { label: string; hint?: string | undefined; value: string | number; onChange: (value: string) => void; options: readonly (readonly [string | number, string])[] }) {

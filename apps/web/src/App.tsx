@@ -25,7 +25,7 @@ export function Logo() {
 
 function Waiting({ count, className }: { count: number; className: string }) {
   if (!count) return null;
-  return <span className={`grid h-5 min-w-5 place-items-center rounded-full bg-amber-300 px-1.5 text-xs font-bold text-amber-950 ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting for approval</span></span>;
+  return <span className={`grid h-5 min-w-5 place-items-center rounded-full bg-gray-100 px-1.5 text-xs font-semibold text-ink ${className}`}>{count > 99 ? '99+' : count}<span className="sr-only"> waiting for approval</span></span>;
 }
 
 export function App() {
