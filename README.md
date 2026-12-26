@@ -21,6 +21,9 @@ Lidarr finds and organises music, but it isn't made for sharing with other peopl
 
 - 🔎 **Easy search.** Look for artists, albums, songs or genres. Small spelling mistakes are fine.
 - 💜 **Suggestions for each person,** based on what they have requested.
+- 🎧 **Listen first.** Play a 30-second clip of a song before you request its album.
+- 🔁 **Follow artists** and see their new albums on your Discover page.
+- 📥 **Import playlists** from Spotify and YouTube, then choose which albums to request.
 - 📱 **Made for phones.** Add it to your home screen and it works like an app.
 - 👥 **Accounts for everyone.** Choose who can request, how much, and who needs approval.
 - 🔑 **Sign in your way,** with a password, Plex or single sign-on.
@@ -110,6 +113,13 @@ Open **People** and press **Invite someone**. Choose a group, then send them the
 Each group has its own permissions and request limit, which you can change under **People → Groups**. You can also change a single person's permissions there.
 
 To let people sign in with Plex or single sign-on, open **Settings → Sign-in**.
+
+## Import a playlist
+
+Open **Requests** and press **Import a playlist**. Encorr finds the albums your songs are on, and you choose which to request.
+
+- **Spotify:** save your playlist as a `.csv` file with [Exportify](https://exportify.app/), a free tool that isn't part of Encorr, then choose that file.
+- **YouTube:** paste a link to a public or unlisted playlist. An admin has to add a free Google key first, under **Settings → YouTube**.
 
 ## Use it away from home
 

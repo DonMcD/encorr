@@ -12,6 +12,13 @@ import { registerLidarrSettings } from './lidarr/routes.ts';
 import type { LidarrSettings } from './lidarr/settings.ts';
 import type { Deezer } from './metadata/deezer.ts';
 import { BusyError, NotFoundError } from './metadata/limit.ts';
+import { registerFollows } from './follows/routes.ts';
+import type { Follows } from './follows/store.ts';
+import { registerImport } from './import/routes.ts';
+import type { Imports } from './import/jobs.ts';
+import type { YouTube } from './import/youtube.ts';
+import { createAsk } from './requests/ask.ts';
+import { registerPreviews } from './previews.ts';
 import type { Notifier } from './notifications/notify.ts';
 import { registerNotifications } from './notifications/routes.ts';
 import { registerPeople } from './people/routes.ts';
@@ -47,6 +54,9 @@ export interface AppOptions extends AuthOptions {
   fresh: FreshReleases;
   genres: Genres;
   suggestions: SuggestionsFor;
+  follows: Follows;
+  imports: Imports;
+  youtube: YouTube;
   settings: LidarrSettings;
   requests: Requests;
   library: Library;
@@ -111,9 +121,13 @@ export async function createApp(o: AppOptions) {
   registerPeople(app, { people: o.people, store: o.store, publicUrl: o.publicUrl, signIn });
   registerNotifications(app, o);
   registerArtwork(app, o.fetch);
+  registerPreviews(app, { deezer: o.deezer, spend, ...(o.fetch ? { fetch: o.fetch } : {}) });
+  registerFollows(app, { ...o, spend });
   const onChange = o.onChange ?? (() => {});
   registerLidarrSettings(app, { settings: o.settings, store: o.store, people: o.people, requests: o.requests, onSaved: () => { o.requests.wake(); o.onLidarrSaved?.(); onChange(); } });
-  registerRequests(app, { ...o, onChange, spend });
+  const ask = createAsk(o);
+  registerRequests(app, { ...o, ask, onChange, spend });
+  registerImport(app, { ...o, ask, onChange });
 
   const searches = createThrottle(60, 60_000);
   app.get('/api/health', { config: { public: true } }, async () => ({ ok: true }));

@@ -87,6 +87,11 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
       const m: Message = { event, kind: r.kind, title: r.title, artist: r.artist, requestedBy: r.requestedBy.map((p) => p.name), note: event === 'declined' || event === 'problem' ? r.note : '', at: new Date(now()).toISOString(), mbid: r.mbid };
       for (const c of CHANNELS) if (read(c)?.events.includes(event)) db.prepare('INSERT INTO outbox(channel,message) VALUES(?,?)').run(c, JSON.stringify(m));
     },
+    /** One message for a whole playlist, instead of one for each album. */
+    addImport(count: number, requestedBy: string) {
+      const m: Message = { event: 'pending', kind: 'import', title: `${count} albums from a playlist`, artist: '', requestedBy: [requestedBy], note: '', at: new Date(now()).toISOString(), mbid: null };
+      for (const c of CHANNELS) if (read(c)?.events.includes('pending')) db.prepare('INSERT INTO outbox(channel,message) VALUES(?,?)').run(c, JSON.stringify(m));
+    },
     flush(): Promise<void> {
       return (running ??= (async () => {
         for (const row of db.prepare('SELECT * FROM outbox WHERE next_try_at<=? ORDER BY id LIMIT 20').all(now())) {

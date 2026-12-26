@@ -9,6 +9,8 @@ export interface SearchItem {
   kind: 'artist' | 'album' | 'song'; id: number; title: string; artist: string; artistId: number;
   /** The album to request. For a song, the album it is on. */
   albumId: number | null; albumTitle: string; type: string; image: string; score: number;
+  /** A song with a clip to listen to. */
+  preview: boolean;
 }
 export interface SearchResult {
   top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[];
@@ -44,7 +46,7 @@ export async function search(deezer: Deezer, input: string, limit = 10): Promise
   const artists = (a.status === 'fulfilled' ? a.value : []).map((r): SearchItem => {
     const text = textScore(words, { title: r.name, artist: '' });
     return keep({
-      kind: 'artist', id: r.id, title: r.name, artist: '', artistId: r.id, albumId: null, albumTitle: '', type: 'Artist',
+      kind: 'artist', id: r.id, title: r.name, artist: '', artistId: r.id, albumId: null, albumTitle: '', type: 'Artist', preview: false,
       image: artworkPath(r.picture_medium), score: text ** 2 * (0.25 + 0.75 * Math.min(1, Math.log1p(r.nb_fan) / MOST_FANS)),
     }, text);
   });
@@ -53,14 +55,14 @@ export async function search(deezer: Deezer, input: string, limit = 10): Promise
     const text = textScore(words, { title: mainTitle(r.title), artist: r.artist.name });
     return keep({
       kind: 'album', id: r.id, title: r.title, artist: r.artist.name, artistId: r.artist.id, albumId: r.id, albumTitle: r.title,
-      type: r.record_type, image: artworkPath(r.cover_medium), score: text ** 1.2 * (0.9 / (1 + 0.1 * i)) * (r.record_type === 'single' ? 0.8 : 1),
+      type: r.record_type, preview: false, image: artworkPath(r.cover_medium), score: text ** 1.2 * (0.9 / (1 + 0.1 * i)) * (r.record_type === 'single' ? 0.8 : 1),
     }, text);
   });
   const songs = (c.status === 'fulfilled' ? c.value : []).map((r, i): SearchItem => {
     const text = textScore(words, { title: mainTitle(r.title), artist: r.artist.name });
     return keep({
       kind: 'song', id: r.id, title: r.title, artist: r.artist.name, artistId: r.artist.id, albumId: r.album.id, albumTitle: r.album.title,
-      type: 'song', image: artworkPath(r.album.cover_medium), score: text ** 2 * (0.55 + 0.35 * Math.min(1, r.rank / 1_000_000) - 0.005 * i),
+      type: 'song', preview: !!r.preview, image: artworkPath(r.album.cover_medium), score: text ** 2 * (0.55 + 0.35 * Math.min(1, r.rank / 1_000_000) - 0.005 * i),
     }, text);
   });
   const byName = (i: SearchItem) => `${fold(mainTitle(i.title))}|${fold(i.artist)}`;

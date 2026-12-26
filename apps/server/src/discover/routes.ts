@@ -18,11 +18,14 @@ export interface GenreData extends DiscoverData { name: string; credit: boolean 
 export type ForYouData = { albums: With<Suggested<DiscoverAlbum>>[]; artists: With<Suggested<DiscoverArtist>>[]; basedOn: string[]; updating: boolean } | null;
 const Id = z.object({ id: z.coerce.number().int() });
 
+/** Adds what is already owned or requested. */
+export const albumStatuses = (requests: Requests, library: Library) => <T extends DiscoverAlbum>(albums: T[]): With<T>[] => {
+  const open = requests.openStatuses('album');
+  return albums.map((a) => ({ ...a, status: requestState(open.get(a.id)) ?? library.find(a.title, a.artist) }));
+};
+
 export function registerDiscover(app: FastifyInstance, { deezer, requests, library, fresh, genres, suggestions, spend }: { deezer: Deezer; requests: Requests; library: Library; fresh: FreshReleases; genres: Genres; suggestions: SuggestionsFor; spend: Spend }) {
-  const albumsWithStatus = <T extends DiscoverAlbum>(albums: T[]) => {
-    const open = requests.openStatuses('album');
-    return albums.map((a) => ({ ...a, status: requestState(open.get(a.id)) ?? library.find(a.title, a.artist) }));
-  };
+  const albumsWithStatus = albumStatuses(requests, library);
   const artistsWithStatus = <T extends DiscoverArtist>(artists: T[]) => {
     const open = requests.openStatuses('artist');
     return artists.map((a) => ({ ...a, status: requestState(open.get(a.id)) }));
@@ -32,6 +35,12 @@ export function registerDiscover(app: FastifyInstance, { deezer, requests, libra
     return { albums: albumsWithStatus(albums.map(toAlbum)), artists: artistsWithStatus(artists.map(toArtist)) };
   }
   app.get('/api/discover', { preHandler: spend(2) }, async () => ({ ...(await charts(0, 20)), genres: GENRES }));
+  /** Apart from the artist page itself, which works without it. */
+  app.get('/api/artists/:id/similar', { preHandler: spend(1) }, async (req, reply) => {
+    const p = Id.safeParse(req.params);
+    if (!p.success || p.data.id < 1) return reply.code(404).send({ error: 'That artist does not exist.' });
+    return { artists: artistsWithStatus((await deezer.related(p.data.id)).map(toArtist)) };
+  });
   /** Made from this person's own requests, and never shown to anyone else. */
   app.get('/api/discover/for-you', { preHandler: spend(4) }, async (req, reply) => {
     const { id } = req.session!.user;

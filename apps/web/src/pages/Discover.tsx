@@ -1,13 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type RequestList } from '../api.ts';
+import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type NewsData, type RequestList } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
 import { PageState, Problem, useTitle } from '../ui.tsx';
 
 /** A row that scrolls sideways: swipe on a phone, buttons for a mouse. */
-function Row({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Row({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
   const move = (way: 1 | -1) => list.current?.scrollBy({ left: way * list.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const arrow = 'hidden size-11 place-items-center rounded-lg text-gray-300 hover:bg-gray-800 md:grid';
@@ -25,7 +25,7 @@ const Waiting = () => <>{Array.from({ length: 8 }, (_, i) => <li key={i} aria-hi
 
 type Albums = DiscoverData['albums'];
 const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} image={a.image} status={a.status} />);
-const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
+export const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
 
 export function GenreLinks({ genres }: { genres: GenreLink[] }) {
   return <ul className="flex flex-wrap gap-3">{genres.map((g) => <li key={g.id}><Link to={`/genre/${encodeURIComponent(g.id)}`} className="button-quiet">{g.name}</Link></li>)}</ul>;
@@ -53,6 +53,21 @@ function ForYou() {
   );
 }
 
+/** New albums by artists this person follows. Showing them clears the count in the menu. */
+function FromFollowed() {
+  const client = useQueryClient();
+  const q = useQuery({ queryKey: ['news', 'list'], queryFn: () => api<NewsData>('/me/news') });
+  const albums = q.data?.albums;
+  useEffect(() => {
+    const unseen = albums?.filter((a) => a.isNew) ?? [];
+    if (!unseen.length) return;
+    // The list itself is not loaded again, so “New” stays until the next visit.
+    api('/me/news/seen', { method: 'POST', body: { until: Math.max(...unseen.map((a) => a.foundAt)) } }).then(() => client.invalidateQueries({ queryKey: ['news', 'count'] }), () => {});
+  }, [albums, client]);
+  if (!albums?.length) return null;
+  return <Row title="New from artists you follow">{albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} {...(a.isNew ? { reason: 'New' } : {})} image={a.image} status={a.status} />)}</Row>;
+}
+
 export function Discover() {
   const stale = { staleTime: 5 * 60_000 };
   const home = useQuery({ queryKey: ['discover'], queryFn: () => api<DiscoverData & { genres: { id: number; name: string }[] }>('/discover'), ...stale });
@@ -61,6 +76,7 @@ export function Discover() {
   return (
     <>
       {!!recent.data?.requests.length && <Row title="Recent requests">{recent.data.requests.map((r) => <MusicCard key={r.id} to={`/${r.kind}/${r.deezerId}`} title={r.title} detail={r.kind === 'album' ? r.artist : 'Artist'} image={r.image} round={r.kind === 'artist'} status={r.status} />)}</Row>}
+      <FromFollowed />
       <ForYou />
       {home.isError ? <div className="mx-auto mt-10 max-w-md space-y-4"><Problem error={home.error} /><button type="button" className="button-quiet w-full" onClick={() => home.refetch()}>Try again</button></div> : <>
         <Row title="Popular albums">{home.data ? albumCards(home.data.albums) : <Waiting />}</Row>

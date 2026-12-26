@@ -1,5 +1,5 @@
 import { ArrowDown, Check, CircleAlert, Clock, Contrast, Music, X, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ItemStatus, RequestStatus } from './api.ts';
 
@@ -35,9 +35,9 @@ export function Art({ src, round, className = '' }: { src: string; round?: boole
   );
 }
 
-export function MusicCard({ to, title, detail, reason, image, round, status }: { to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus | RequestStatus }) {
+export function MusicCard({ to, title, detail, reason, image, round, status, action }: { action?: ReactNode; to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus | RequestStatus }) {
   return (
-    <li className="min-w-0">
+    <li className="relative min-w-0">
       <Link to={to} className={`group block rounded-xl ${round ? 'text-center' : ''}`}>
         <div className="relative transition-transform group-hover:scale-[1.03]">
           <Art src={image} round={!!round} />
@@ -47,6 +47,8 @@ export function MusicCard({ to, title, detail, reason, image, round, status }: {
         {detail && <p className="line-clamp-2 text-sm text-gray-400 wrap-anywhere">{detail}</p>}
         {reason && <p className="mt-0.5 line-clamp-2 text-xs text-brand-light wrap-anywhere">{reason}</p>}
       </Link>
+      {/* Beside the link, not in it: a button inside a link confuses screen readers. */}
+      {action && <div className="pointer-events-none absolute inset-x-0 top-0 flex aspect-square items-end justify-end p-2 *:pointer-events-auto">{action}</div>}
     </li>
   );
 }

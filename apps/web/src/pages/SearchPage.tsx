@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as KeyPress } from 'rea
 import { useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { api, type SearchItem, type SearchResult } from '../api.ts';
 import { GRID, MusicCard, TYPES } from '../components.tsx';
+import { PreviewButton } from '../preview.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from '../recent.ts';
 import { Problem, useTitle } from '../ui.tsx';
 import { Discover, GenreLinks } from './Discover.tsx';
@@ -13,7 +14,7 @@ const detail = (i: SearchItem) =>
 
 function Section({ title, items }: { title: string; items: SearchItem[] }) {
   if (!items.length) return null;
-  return <section className="mt-8"><h2 className="mb-4 text-xl font-bold">{title}</h2><ul className={GRID}>{items.map((i) => <MusicCard key={i.id} to={i.kind === 'artist' ? `/artist/${i.id}` : `/album/${i.albumId}`} title={i.title} detail={detail(i)} image={i.image} round={i.kind === 'artist'} status={i.status} />)}</ul></section>;
+  return <section className="mt-8"><h2 className="mb-4 text-xl font-bold">{title}</h2><ul className={GRID}>{items.map((i) => <MusicCard key={i.id} to={i.kind === 'artist' ? `/artist/${i.id}` : `/album/${i.albumId}`} title={i.title} detail={detail(i)} image={i.image} round={i.kind === 'artist'} status={i.status} action={i.preview && <PreviewButton id={i.id} title={i.title} cover />} />)}</ul></section>;
 }
 
 /** Opening the keyboard at once would hide the page on a phone. */

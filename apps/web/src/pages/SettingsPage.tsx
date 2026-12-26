@@ -6,6 +6,7 @@ import { api, can, type Defaults, type LidarrOptions, type LidarrState, type Use
 import { Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { NotificationSettings } from './NotificationSettings.tsx';
+import { YouTubeSettings } from './YouTubeSettings.tsx';
 import { SignInSettings } from './SignInSettings.tsx';
 
 const space = (bytes: number | null) => (bytes === null ? '' : ` (${Math.round(bytes / 1e9).toLocaleString()} GB free)`);
@@ -94,6 +95,7 @@ function LidarrSettings() {
 const manages = (u: User) => can(u, 'settings.manage');
 const SECTIONS = [
   { id: 'lidarr', label: 'Lidarr', show: manages, Page: LidarrSettings }, { id: 'notifications', label: 'Notifications', show: manages, Page: NotificationSettings },
+  { id: 'youtube', label: 'YouTube', show: manages, Page: YouTubeSettings },
   { id: 'sign-in', label: 'Sign-in', show: (u: User) => u.admin, Page: SignInSettings }, { id: 'activity', label: 'Activity', show: (u: User) => can(u, 'activity.view'), Page: ActivityLog },
 ];
 

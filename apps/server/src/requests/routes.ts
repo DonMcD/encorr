@@ -13,7 +13,8 @@ import type { Notifier } from '../notifications/notify.ts';
 import type { People } from '../people/store.ts';
 import type { SearchResult } from '../search/search.ts';
 import { requestState, type ItemStatus, type Library } from './library.ts';
-import { LimitError, type MusicRequest, type Requests } from './store.ts';
+import type { Ask } from './ask.ts';
+import type { MusicRequest, Requests } from './store.ts';
 
 const Id = z.object({ id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) });
 const Create = z.discriminatedUnion('kind', [
@@ -29,13 +30,13 @@ const Match = z.object({ link: z.string().max(500) });
 export interface AlbumCard { id: number; title: string; type: string; year: string; image: string; status: ItemStatus }
 export interface AlbumPageData {
   id: number; title: string; artist: string; artistId: number; type: string; date: string; image: string; status: ItemStatus; request: RequestView | null;
-  tracks: { id: number; title: string; seconds: number }[];
+  tracks: { id: number; title: string; seconds: number; preview: boolean }[];
 }
 export interface ArtistPageData { id: number; name: string; image: string; status: ItemStatus; request: RequestView | null; albums: AlbumCard[] }
 /** Folder and profile choices are left out: people see what they asked for, not how the server is set up. */
 export type RequestView = Pick<MusicRequest, 'id' | 'kind' | 'status' | 'deezerId' | 'title' | 'artist' | 'image' | 'monitor' | 'note' | 'createdAt'> & { requestedBy: string[]; mine: boolean };
 
-export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; onChange: () => void; spend: Spend }
+export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; ask: Ask; onChange: () => void; spend: Spend }
 
 /** Adds what is already owned or requested to search results. */
 export function addStatuses(r: SearchResult, requests: Requests, library: Library) {
@@ -48,7 +49,7 @@ export function addStatuses(r: SearchResult, requests: Requests, library: Librar
   return { ...r, top: r.top && add(r.top), artists: r.artists.map(add), albums: r.albums.map(add), songs: r.songs.map(add) };
 }
 
-export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, onChange, spend }: RequestRouteOptions) {
+export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, ask, onChange, spend }: RequestRouteOptions) {
   const tell = (event: Parameters<Notifier['add']>[0], id: number) => { const r = requests.get(id); if (r) { notifier.add(event, r); void notifier.flush(); } };
   const view = (r: MusicRequest, me: User): RequestView => ({
     id: r.id, kind: r.kind, status: r.status, deezerId: r.deezerId, title: r.title, artist: r.artist, image: r.image, monitor: r.monitor, createdAt: r.createdAt,
@@ -66,7 +67,7 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     return {
       id: a.id, title: a.title, artist: a.artist.name, artistId: a.artist.id, type: a.record_type, date: a.release_date, image: artworkPath(a.cover_medium),
       status: requestState(open?.status) ?? library.find(a.title, a.artist.name), request: open && view(open, req.session!.user),
-      tracks: a.tracks.data.map((t) => ({ id: t.id, title: t.title, seconds: t.duration })),
+      tracks: a.tracks.data.map((t) => ({ id: t.id, title: t.title, seconds: t.duration, preview: !!t.preview })),
     } satisfies AlbumPageData;
   });
 
@@ -91,34 +92,23 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     if (!body.success) return reply.code(400).send({ error: 'That request is not valid.' });
     const wait = creations.hit(String(user.id));
     if (wait) return reply.code(429).header('retry-after', wait).send({ error: `You are requesting very quickly. Try again in ${wait} seconds.` });
-    if (!can(user, body.data.kind === 'album' ? 'request.albums' : 'request.artists')) return reply.code(403).send({ error: `Your account cannot request ${body.data.kind === 'album' ? 'albums' : 'whole artists'}.` });
+    const refused = ask.refuses(user, body.data.kind);
+    if (refused) return reply.code(403).send({ error: refused });
     if (!can(user, 'request.options') && Object.keys(body.data.options).length) return reply.code(403).send({ error: 'Your account cannot choose these options.' });
     // Names come from Deezer, never from the browser.
     let item: { title: string; artist: string; image: string };
     if (body.data.kind === 'album') {
       const a = await deezer.album(body.data.id);
-      if (!requests.open('album', a.id) && library.find(a.title, a.artist.name) === 'available') return reply.code(409).send({ error: 'This album is already available.' });
       item = { title: a.title, artist: a.artist.name, image: artworkPath(a.cover_medium) };
     } else {
       const a = await deezer.artist(body.data.id);
       item = { title: a.name, artist: a.name, image: artworkPath(a.picture_medium) };
     }
-    const limit = people.limit(user.id);
-    const approved = can(user, body.data.kind === 'album' ? 'auto.albums' : 'auto.artists');
-    let made: ReturnType<Requests['create']>;
-    try {
-      made = requests.create(user.id, {
-        kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options, approved,
-      }, limit);
-    } catch (e) {
-      if (e instanceof LimitError && limit) return reply.code(429).send({ error: `You have reached your limit of ${limit.count} request${limit.count === 1 ? '' : 's'} every ${limit.days} day${limit.days === 1 ? '' : 's'}.` });
-      throw e;
-    }
-    const { request, joined } = made;
-    if (!joined && !approved) tell('pending', request.id);
-    store.audit('request', req.ip, user.id, { title: request.title, joined });
+    const r = ask(user, req.ip, { kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options });
+    if (!r.ok) return reply.code(r.code).send({ error: r.error });
+    if (r.waiting) tell('pending', r.request.id);
     onChange();
-    return { request: view(request, user), joined };
+    return { request: view(r.request, user), joined: r.joined };
   });
 
   app.get('/api/requests', async (req, reply) => {

@@ -30,6 +30,8 @@ function sentence({ action, detail: d }: Activity): string {
     case 'lidarr_settings': return 'changed the Lidarr settings';
     case 'notification_settings': return `changed ${d.channel === 'discord' ? 'Discord' : 'webhook'} notifications`;
     case 'notifications_off': return `turned off ${d.channel === 'discord' ? 'Discord' : 'webhook'} notifications`;
+    case 'youtube_settings': return 'changed the YouTube key';
+    case 'youtube_off': return 'turned off YouTube playlists';
     case 'request': return `requested ${d.title ?? 'music'}`;
     case 'request_approved': return `approved ${d.title}`;
     case 'request_declined': return `declined ${d.title}`;

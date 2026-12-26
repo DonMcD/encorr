@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check as Tick, X } from 'lucide-react';
+import { Check as Tick, ListPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api, can, type LidarrChoice, type MyRequests, type RequestList, type RequestOptions, type RequestView, type User } from '../api.ts';
@@ -114,7 +114,10 @@ export function RequestsPage({ user }: { user: User }) {
   const tab = (on: boolean) => `inline-flex min-h-11 items-center rounded-full border px-4 font-medium ${on ? 'border-brand bg-brand text-ink' : 'border-gray-600 text-gray-200 hover:bg-gray-800'}`;
   return (
     <div className="max-w-4xl pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <h1 className="mb-6 text-2xl font-bold">{can(user, 'requests.view') ? 'Requests' : 'Your requests'}</h1>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{can(user, 'requests.view') ? 'Requests' : 'Your requests'}</h1>
+        {can(user, 'request.albums') && <Link to="/import" className="button-quiet"><ListPlus size={20} aria-hidden />Import a playlist</Link>}
+      </header>
       {manage && (
         <nav aria-label="Show" className="mb-6 flex gap-3">
           <Link to="/requests" replace className={tab(!waiting)} aria-current={!waiting ? 'page' : undefined}>All</Link>

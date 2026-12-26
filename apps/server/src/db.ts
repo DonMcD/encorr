@@ -129,6 +129,27 @@ export const MIGRATIONS = [
    ALTER TABLE link ADD COLUMN group_id INTEGER REFERENCES member_group(id) ON DELETE CASCADE;
    UPDATE link SET group_id=CASE role WHEN 'admin' THEN 1 WHEN 'manager' THEN 2 ELSE 3 END WHERE kind='invite';
    ALTER TABLE link DROP COLUMN role;`,
+  `CREATE TABLE follow(
+     user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+     artist_id INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     image TEXT NOT NULL,
+     since INTEGER NOT NULL,
+     PRIMARY KEY(user_id, artist_id)
+   ) STRICT, WITHOUT ROWID;
+   CREATE INDEX follow_artist ON follow(artist_id);
+   CREATE TABLE followed_artist(artist_id INTEGER PRIMARY KEY, next_check_at INTEGER NOT NULL) STRICT;
+   CREATE TABLE artist_release(
+     artist_id INTEGER NOT NULL,
+     album_id INTEGER NOT NULL,
+     title TEXT NOT NULL,
+     type TEXT NOT NULL,
+     image TEXT NOT NULL,
+     date TEXT NOT NULL,
+     found_at INTEGER NOT NULL,
+     PRIMARY KEY(artist_id, album_id)
+   ) STRICT, WITHOUT ROWID;
+   ALTER TABLE user ADD COLUMN news_seen_at INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = DatabaseSync;

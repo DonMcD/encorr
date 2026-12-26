@@ -5,12 +5,12 @@ const Artist = z.object({ id: z.number(), name: z.string(), picture_medium: z.st
 const ArtistRef = z.object({ id: z.number(), name: z.string() });
 const Album = z.object({ id: z.number(), title: z.string(), cover_medium: z.string().nullish(), record_type: z.string().default('album'), artist: ArtistRef });
 const Track = z.object({
-  id: z.number(), title: z.string(), rank: z.number().default(0), artist: ArtistRef,
+  id: z.number(), title: z.string(), rank: z.number().default(0), preview: z.string().optional(), artist: ArtistRef,
   album: z.object({ id: z.number(), title: z.string(), cover_medium: z.string().nullish() }),
 });
 const AlbumDetail = Album.extend({
   upc: z.string().default(''), release_date: z.string().default(''),
-  tracks: z.object({ data: z.array(z.object({ id: z.number(), title: z.string(), duration: z.number().default(0) })).default([]) }).default({ data: [] }),
+  tracks: z.object({ data: z.array(z.object({ id: z.number(), title: z.string(), duration: z.number().default(0), preview: z.string().default('') })).default([]) }).default({ data: [] }),
 });
 const ArtistAlbum = Album.omit({ artist: true }).extend({ release_date: z.string().default(''), fans: z.number().default(0) });
 export type DeezerArtist = z.infer<typeof Artist>;
@@ -61,6 +61,18 @@ export function createDeezer(o: ClientOptions = {}) {
     album: async (id: number): Promise<DeezerAlbumDetail> => AlbumDetail.parse(await get(`/album/${id}`)),
     artist: async (id: number): Promise<DeezerArtist> => Artist.parse(await get(`/artist/${id}`)),
     artistAlbums: async (id: number): Promise<DeezerArtistAlbum[]> => list(await get(`/artist/${id}/albums?limit=200`), ArtistAlbum),
+    /** Everything by an artist, for the few with more than one page. Deezer does not sort the list, so a new album can be anywhere in it. */
+    allAlbums: async (id: number): Promise<DeezerArtistAlbum[]> => {
+      const all: DeezerArtistAlbum[] = [];
+      for (let from = 0; from < 1000; from += 200) {
+        const body = await get(`/artist/${id}/albums?limit=200${from ? `&index=${from}` : ''}`);
+        all.push(...list(body, ArtistAlbum));
+        if ((body as { data?: unknown[] }).data?.length !== 200) break;
+      }
+      return all;
+    },
+    /** Where a song's 30-second clip is, or '' when it has none. The address stops working after about 15 minutes. */
+    preview: async (id: number): Promise<string> => z.object({ preview: z.string().default('') }).parse(await get(`/track/${id}`)).preview,
     /** Similar artists, closest first. */
     related: async (id: number): Promise<DeezerArtist[]> => list(await get(`/artist/${id}/related?limit=20`), Artist),
     /** What is popular now. Genre 0 is everything. */

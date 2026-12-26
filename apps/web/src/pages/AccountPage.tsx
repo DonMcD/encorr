@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { api, type Connections, type Device, type User } from '../api.ts';
 import { Field, Problem, useTitle } from '../ui.tsx';
 import { forgetSearches } from '../recent.ts';
+import { useFollow, useFollowing } from '../FollowButton.tsx';
+import { Art } from '../components.tsx';
 import { useOutside } from './SignInPages.tsx';
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -47,6 +50,27 @@ function ConnectedAccounts({ data }: { data: Connections }) {
   );
 }
 
+function FollowedArtists() {
+  const list = useFollowing();
+  const follow = useFollow();
+  return (
+    <section className="panel">
+      <h2 className="text-lg font-semibold">Artists you follow</h2>
+      <p className="mb-2 text-sm text-gray-400">Their new albums appear on Discover. Only you can see this list.</p>
+      <Problem error={list.error ?? follow.error} />
+      {list.data?.artists.length === 0 && <p className="text-gray-300">Nobody yet. Open an artist and press Follow.</p>}
+      <ul className="max-h-96 divide-y divide-gray-700 overflow-y-auto">
+        {list.data?.artists.map((a) => (
+          <li key={a.id} className="flex items-center gap-4 py-2">
+            <Link to={`/artist/${a.id}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg font-medium underline-offset-4 hover:underline"><Art src={a.image} round className="w-10 shrink-0" /><span className="min-w-0 wrap-anywhere">{a.name}</span></Link>
+            <button type="button" className="button-quiet shrink-0" disabled={follow.isPending} onClick={() => follow.mutate({ id: a.id, on: false })} aria-label={`Unfollow ${a.name}`}>Unfollow</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function AccountPage({ user }: { user: User }) {
   const client = useQueryClient();
   useTitle('Account');
@@ -68,6 +92,7 @@ export function AccountPage({ user }: { user: User }) {
         <button type="button" className="button-quiet" onClick={() => signOut.mutate()} disabled={signOut.isPending}><LogOut size={18} aria-hidden />Sign out</button>
       </header>
       <Problem error={signOut.error} />
+      <FollowedArtists />
       {!!connections.data?.connections.length && <ConnectedAccounts data={connections.data} />}
       {connections.data?.hasPassword === false ? <section className="panel"><h2 className="text-lg font-semibold">Password</h2><p className="text-gray-300">You sign in with a connected account, so you have no password here. Ask an admin for a password reset link if you want one.</p></section> : <section className="panel">
         <h2 className="text-lg font-semibold">Change password</h2>
