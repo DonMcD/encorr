@@ -48,7 +48,7 @@ export function createYouTube({ db, secrets, fetch: call = fetch }: { db: Db; se
     const reason = Refusal.safeParse(body).data?.error.errors[0]?.reason ?? '';
     if (/quota|rateLimit/i.test(reason)) throw new ImportError('YouTube’s limit for today is used up. Try again tomorrow.');
     if (res.status === 404 || reason.startsWith('playlist')) throw new ImportError('YouTube did not share that playlist. Make sure it is public or unlisted.');
-    if (res.status === 400 || res.status === 401 || res.status === 403) throw new ImportError('Google did not accept the YouTube key. An admin can check it in Settings.');
+    if (res.status === 400 || res.status === 401 || res.status === 403) throw new ImportError('Google did not accept the YouTube key. An admin can check it under Server → YouTube.');
     throw new ImportError('YouTube had a problem. Try again in a moment.');
   }
   return {
@@ -64,8 +64,8 @@ export function createYouTube({ db, secrets, fetch: call = fetch }: { db: Db; se
       const id = playlistId(link);
       if (!id) throw new ImportError('Paste a link to a YouTube playlist. It contains “list=”.');
       let key: string | null = null;
-      try { key = read(); } catch { throw new ImportError('The saved YouTube key cannot be read. An admin can enter it again in Settings.'); }
-      if (!key) throw new ImportError('An admin needs to turn on YouTube in Settings first.');
+      try { key = read(); } catch { throw new ImportError('The saved YouTube key cannot be read. An admin can enter it again under Server → YouTube.'); }
+      if (!key) throw new ImportError('An admin needs to turn on YouTube under Server first.');
       const songs: Song[] = [];
       let hidden = 0;
       let next: string | undefined;

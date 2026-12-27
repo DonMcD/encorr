@@ -20,6 +20,8 @@
   --ease-calm: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-appear: appear 0.35s ease-out;
   @keyframes appear { from { opacity: 0; } }
+  --animate-squeeze: squeeze 0.28s ease-out;
+  @keyframes squeeze { 35% { transform: scaleY(0.88); } }
 }
 
 @layer base {

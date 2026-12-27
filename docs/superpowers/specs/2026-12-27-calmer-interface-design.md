@@ -21,7 +21,7 @@ One tap to request, or a confirmation: **one tap, with Undo**.
 - **Album and artist pages:** the cover's colours glow behind the top. Pressing anywhere on a song plays its clip.
 - **Requesting:** one tap on an album, then the button becomes its status with a short Undo. Lidarr choices are behind "…". Whole artists still ask what to add.
 - **Requests:** a simple list. Approve and Decline stay visible, the rest is behind "…".
-- **Menu:** Discover, Requests, Account. People and Settings are inside Account for those who may use them.
+- **Menu:** Discover, Requests, Account, and Server for those who may use it. Server holds People, Groups and all settings as tabs. (First built inside Account; changed at the user's request.)
 - **Movement:** soft fades, sheets that slide, placeholder shapes while loading. None for people who ask for reduced motion.
 
 **Not included:** a light theme, new features. Nothing is removed.

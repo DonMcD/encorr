@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { Navigate, NavLink, useParams } from 'react-router';
-import { api, can, type Defaults, type LidarrOptions, type LidarrState, type User } from '../api.ts';
-import { BackToAccount, Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
+import { useState, type ReactNode } from 'react';
+import { Navigate, useParams } from 'react-router';
+import { api, type Defaults, type LidarrOptions, type LidarrState, type User } from '../api.ts';
+import { serverTabs } from '../Server.tsx';
+import { Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { NotificationSettings } from './NotificationSettings.tsx';
 import { YouTubeSettings } from './YouTubeSettings.tsx';
@@ -92,26 +93,13 @@ function LidarrSettings() {
   );
 }
 
-const manages = (u: User) => can(u, 'settings.manage');
-const SECTIONS = [
-  { id: 'lidarr', label: 'Lidarr', show: manages, Page: LidarrSettings }, { id: 'notifications', label: 'Notifications', show: manages, Page: NotificationSettings },
-  { id: 'youtube', label: 'YouTube', show: manages, Page: YouTubeSettings },
-  { id: 'sign-in', label: 'Sign-in', show: (u: User) => u.admin, Page: SignInSettings }, { id: 'activity', label: 'Activity', show: (u: User) => can(u, 'activity.view'), Page: ActivityLog },
-];
+const PAGES: Record<string, () => ReactNode> = { lidarr: LidarrSettings, notifications: NotificationSettings, youtube: YouTubeSettings, 'sign-in': SignInSettings, activity: ActivityLog };
 
 export function SettingsPage({ user }: { user: User }) {
-  useTitle('Settings');
-  const { section } = useParams();
-  const sections = SECTIONS.filter((s) => s.show(user));
-  const current = sections.find((s) => s.id === section);
-  if (!current) return <Navigate to={`/settings/${sections[0]!.id}`} replace />;
-  return (
-    <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <div><BackToAccount /><h1 className="text-3xl font-bold">Settings</h1></div>
-      <nav aria-label="Settings" className="flex overflow-x-auto border-b border-gray-700">
-        {sections.map(({ id, label }) => <NavLink key={id} to={`/settings/${id}`} className={({ isActive }) => `flex min-h-11 shrink-0 items-center border-b-2 px-2.5 font-medium sm:px-4 ${isActive ? 'border-brand text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
-      </nav>
-      <current.Page />
-    </div>
-  );
+  useTitle('Server');
+  const { section = '' } = useParams();
+  const tabs = serverTabs(user).filter((t) => t.to.startsWith('/settings'));
+  const Page = tabs.some((t) => t.to === `/settings/${section}`) && PAGES[section];
+  if (!Page) return <Navigate to={tabs[0]!.to} replace />;
+  return <Page />;
 }

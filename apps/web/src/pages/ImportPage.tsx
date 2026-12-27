@@ -47,7 +47,7 @@ function Start({ youtube, user }: { youtube: boolean; user: User }) {
             <Problem error={link.error} />
             <button type="submit" className="button w-full sm:w-auto" disabled={link.isPending}>{link.isPending ? 'Reading…' : 'Import'}</button>
           </form>
-        ) : <p className="text-gray-300">{can(user, 'settings.manage') ? <>Not turned on yet. Add a key in <Link to="/settings/youtube" className="underline underline-offset-4">Settings</Link>.</> : 'Not turned on yet. An admin can turn it on in Settings.'}</p>}
+        ) : <p className="text-gray-300">{can(user, 'settings.manage') ? <>Not turned on yet. Add a key in <Link to="/settings/youtube" className="underline underline-offset-4">Server settings</Link>.</> : 'Not turned on yet. An admin can turn it on.'}</p>}
       </section>
     </>
   );

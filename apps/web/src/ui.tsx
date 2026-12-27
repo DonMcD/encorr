@@ -1,7 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { ChevronLeft, CircleAlert, X } from 'lucide-react';
-import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { CircleAlert, Ellipsis, X, type LucideIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { LidarrChoice, RequestOptions } from './api.ts';
 
 /** Names the browser tab after the page, which also tells screen reader users where they are. */
@@ -49,9 +48,6 @@ export function Check({ label, hint, checked, onChange }: { label: string; hint?
   );
 }
 
-/** Above the title of a page that is reached through Account. */
-export const BackToAccount = () => <Link to="/account" className="-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-brand-light"><ChevronLeft size={20} aria-hidden />Account</Link>;
-
 export function PageState({ error, retry, loading = 'Loading…' }: { error: Error | null; retry: () => void; loading?: string }) {
   if (!error) return <p role="status" className="pt-24 text-center text-gray-300">{loading}</p>;
   return <div className="mx-auto max-w-md space-y-4 pt-16"><Problem error={error} /><button type="button" className="button-quiet w-full" onClick={retry}>Try again</button></div>;
@@ -88,6 +84,40 @@ export function Sheet({ label, title, detail, image, onClose, children }: { labe
         {children(close)}
       </div>
     </dialog>
+  );
+}
+
+export interface MenuItem { label: string; Icon: LucideIcon; onPick: () => void; danger?: boolean }
+/** The “…” button for things that are rarely needed. The browser closes it on Escape or a press elsewhere. */
+export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const openedAt = useRef(0);
+  // It is placed once, so it would be left behind when the page moves. The last bit of an earlier scroll does not count.
+  useEffect(() => {
+    const hide = () => box.current?.hidePopover();
+    const moved = () => { if (Math.abs(scrollY - openedAt.current) > 8) hide(); };
+    addEventListener('scroll', moved, { passive: true });
+    addEventListener('resize', hide);
+    return () => { removeEventListener('scroll', moved); removeEventListener('resize', hide); };
+  }, []);
+  if (!items.length) return null;
+  return (
+    <>
+      <button type="button" popoverTarget={id} aria-label={label} title="More" className="grid size-11 shrink-0 place-items-center rounded-full text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          openedAt.current = scrollY;
+          const right = document.documentElement.clientWidth - r.right;
+          setPlace(r.bottom + 48 * items.length + 90 > innerHeight ? { bottom: innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+        }}><Ellipsis size={20} aria-hidden /></button>
+      <div ref={box} id={id} popover="auto" style={{ ...place, left: 'auto' }} className="fixed m-0 min-w-56 rounded-2xl bg-gray-700 p-1.5 text-gray-100 shadow-2xl shadow-black/50 open:animate-appear">
+        {items.map(({ label: text, Icon, onPick, danger }) => (
+          <button key={text} type="button" popoverTarget={id} popoverTargetAction="hide" onClick={onPick} className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left font-medium transition-colors hover:bg-white/10 ${danger ? 'text-red-300' : ''}`}><Icon size={18} aria-hidden />{text}</button>
+        ))}
+      </div>
+    </>
   );
 }
 

@@ -38,7 +38,7 @@ export function createWorker({ requests, settings, library, deezer, musicBrainz,
     const { defaults } = settings.get()!;
     const chosen = { ...defaults, ...people.options(r.requestedBy[0]?.id), ...r.options };
     const problems = problemsWith(chosen, await settings.options(MINUTE));
-    if (problems.length) return `${problems.join(' ')} An admin needs to choose another in Settings.`;
+    if (problems.length) return `${problems.join(' ')} An admin needs to choose another under Server → Lidarr.`;
     const tagIds = [...chosen.tagIds];
     const name = fold(r.requestedBy[0]?.name ?? '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     if (defaults.tagRequester && name) tagIds.push(await lidarr.tagId(`encorr-${name}`));

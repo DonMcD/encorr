@@ -118,7 +118,7 @@ Encorr needs its own address, such as `encorr.example.com`. It does not work in 
 ## Check it
 
 - Opening the `http://` address takes you to `https://`.
-- Settings → Activity shows visitors' real addresses. If every line shows the same address, the proxy is not sending `X-Forwarded-For`, or reaches Encorr from a public address. Sign-in limits work either way.
+- Server → Activity shows visitors' real addresses. If every line shows the same address, the proxy is not sending `X-Forwarded-For`, or reaches Encorr from a public address. Sign-in limits work either way.
 - Encorr's own port, 5056, does not answer from outside.
 
 ## Good habits

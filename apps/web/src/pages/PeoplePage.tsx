@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Plus, UserPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { NavLink, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api, can, type GroupDetails, type GroupInfo, type Limit, type LidarrChoice, type PeopleState, type Permission, type Person, type PersonLimit, type RequestOptions, type User } from '../api.ts';
 import { LimitFields, limitText, PermissionChecks, SECTIONS } from '../permissions.tsx';
-import { BackToAccount, Check, Field, LidarrFields, PageState, Problem, Select, Sheet, useTitle } from '../ui.tsx';
+import { InCorner } from '../Server.tsx';
+import { Check, Field, LidarrFields, PageState, Problem, Select, Sheet, useTitle } from '../ui.tsx';
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const START: Limit = { count: 10, days: 7 };
@@ -240,26 +241,19 @@ function PeopleList({ state, me, setOpen }: { state: PeopleState; me: User; setO
 }
 
 export function PeoplePage({ me }: { me: User }) {
-  useTitle('People');
+  useTitle('Server');
   const { section } = useParams();
   const q = useQuery({ queryKey: ['people'], queryFn: () => api<PeopleState>('/people') });
   const [open, setOpen] = useState<number | 'invite' | null>(null);
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   const person = q.data.people.find((p) => p.id === open);
+  const groups = section === 'groups' && can(me, 'people.manage');
   return (
-    <div className="max-w-3xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div><BackToAccount /><h1 className="text-3xl font-bold">People</h1></div>
-        <button type="button" className="button" onClick={() => setOpen('invite')}><UserPlus size={18} aria-hidden />Invite someone</button>
-      </header>
-      {can(me, 'people.manage') && (
-        <nav aria-label="People" className="flex border-b border-gray-700">
-          {[['/people', 'People'], ['/people/groups', 'Groups']].map(([to, label]) => <NavLink key={to} to={to!} end className={({ isActive }) => `flex min-h-11 items-center border-b-2 px-4 font-medium ${isActive ? 'border-brand text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
-        </nav>
-      )}
-      {section === 'groups' && can(me, 'people.manage') ? <GroupList state={q.data} me={me} /> : <PeopleList state={q.data} me={me} setOpen={setOpen} />}
+    <>
+      {!groups && <InCorner><button type="button" className="button animate-appear" onClick={() => setOpen('invite')}><UserPlus size={18} aria-hidden />Invite someone</button></InCorner>}
+      {groups ? <GroupList state={q.data} me={me} /> : <PeopleList state={q.data} me={me} setOpen={setOpen} />}
       {open === 'invite' && <Sheet label="People" title="Invite someone" onClose={() => setOpen(null)}>{() => <InviteForm state={q.data} />}</Sheet>}
       {person && <Sheet label={person.group} title={person.name} detail={person.email} onClose={() => setOpen(null)}>{(close) => <PersonForm p={person} me={me} state={q.data} close={close} />}</Sheet>}
-    </div>
+    </>
   );
 }

@@ -84,7 +84,7 @@ Enter the setup code, your name, your email and a password. This first account i
 ### 5. Connect Lidarr
 
 1. In Lidarr, open **Settings → General** and copy the **API Key**.
-2. In Encorr, open **Settings → Lidarr**. Enter Lidarr's address, such as `http://192.168.1.10:8686`, and paste the key.
+2. In Encorr, open **Server → Lidarr**. Enter Lidarr's address, such as `http://192.168.1.10:8686`, and paste the key.
 3. Press **Test connection**.
 4. Choose the quality, metadata profile and folder for new music, then save.
 
@@ -108,18 +108,18 @@ That's it. Search for an album you love and press **Request**.
 
 ## Invite people
 
-Open **People** and press **Invite someone**. Choose a group, then send them the link. It works once and lasts a week.
+Open **Server → People** and press **Invite someone**. Choose a group, then send them the link. It works once and lasts a week.
 
-Each group has its own permissions and request limit, which you can change under **People → Groups**. You can also change a single person's permissions there.
+Each group has its own permissions and request limit, which you can change under **Server → Groups**. You can also change a single person's permissions there.
 
-To let people sign in with Plex or single sign-on, open **Account → Settings → Sign-in**. There are [steps for Authentik](docs/authentik.md).
+To let people sign in with Plex or single sign-on, open **Server → Sign-in**. There are [steps for Authentik](docs/authentik.md).
 
 ## Import a playlist
 
 Open **Requests** and press **Import a playlist**. Encorr finds the albums your songs are on, and you choose which to request.
 
 - **Spotify:** save your playlist as a `.csv` file with [Exportify](https://exportify.app/), a free tool that isn't part of Encorr, then choose that file.
-- **YouTube:** paste a link to a public or unlisted playlist. An admin has to add a free Google key first, under **Settings → YouTube**.
+- **YouTube:** paste a link to a public or unlisted playlist. An admin has to add a free Google key first, under **Server → YouTube**.
 
 ## Use it away from home
 

@@ -17,7 +17,7 @@
 
 ## Connect Lidarr
 
-In Encorr, open Settings → Lidarr. Use your server's own address, such as `http://192.168.1.10:8686`. `localhost` does not work, because inside the container it means Encorr itself. The API key is in Lidarr under Settings → General.
+In Encorr, open Server → Lidarr. Use your server's own address, such as `http://192.168.1.10:8686`. `localhost` does not work, because inside the container it means Encorr itself. The API key is in Lidarr under Settings → General.
 
 If Encorr and Lidarr are on the same custom Docker network, `http://lidarr:8686` works too, using the name of your Lidarr container.
 

@@ -104,7 +104,7 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
           // One address that cannot be read must not hold up the others.
           let url = '';
           try { if (saved) url = urlOf(c, saved); } catch { /* said below */ }
-          const r = saved && !url ? { ok: false, retry: false, problem: 'Its saved address cannot be read. Enter it again in Settings.' }
+          const r = saved && !url ? { ok: false, retry: false, problem: 'Its saved address cannot be read. Enter it again under Server → Notifications.' }
             : saved ? await deliver(c, url, message) : { ok: true, retry: false, problem: '' };
           const tries = (row.tries as number) + 1;
           if (r.ok || !r.retry || tries >= MAX_TRIES) {
