@@ -53,7 +53,7 @@ function OidcForm({ state, redirect, people }: { state: OidcSettings | null; red
       <div><Title name="Single sign-on" on={!!state} /><p className="text-sm text-gray-400">For OpenID Connect services such as Authentik, Authelia, Keycloak or Google.</p></div>
       <Field label="Redirect address" hint="Add this to your sign-in service." value={redirect} readOnly onFocus={(e) => e.target.select()} />
       <Field label="Name on the button" value={s.name} onChange={(e) => change({ name: e.target.value })} maxLength={40} placeholder="Authentik" autoComplete="off" required />
-      <Field label="Issuer address" type="url" value={s.issuer} onChange={(e) => change({ issuer: e.target.value })} placeholder="https://auth.example.com" autoComplete="off" required />
+      <Field label="Issuer address" hint="In Authentik, copy “OpenID Configuration Issuer” from the provider’s page." type="url" value={s.issuer} onChange={(e) => change({ issuer: e.target.value })} placeholder="https://auth.example.com/application/o/encorr/" autoComplete="off" required />
       <Field label="Client ID" value={s.clientId} onChange={(e) => change({ clientId: e.target.value })} autoComplete="off" required />
       <Field label="Client secret" type="password" value={secret} onChange={(e) => { save.reset(); setSecret(e.target.value); }} autoComplete="off" required={s.issuer !== state?.issuer} placeholder={state && s.issuer === state.issuer ? 'Saved. Leave empty to keep it.' : ''} />
       <Check label="Let new people in" hint="Anyone your service lets through gets an account. Leave this off for open services such as Google, so people need an invite." checked={s.allowNew} onChange={(allowNew) => change({ allowNew })} />

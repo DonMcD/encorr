@@ -112,7 +112,7 @@ Open **People** and press **Invite someone**. Choose a group, then send them the
 
 Each group has its own permissions and request limit, which you can change under **People → Groups**. You can also change a single person's permissions there.
 
-To let people sign in with Plex or single sign-on, open **Settings → Sign-in**.
+To let people sign in with Plex or single sign-on, open **Account → Settings → Sign-in**. There are [steps for Authentik](docs/authentik.md).
 
 ## Import a playlist
 

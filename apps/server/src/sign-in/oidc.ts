@@ -43,7 +43,15 @@ export function createOidc(db: Db, secrets: Secrets, call: typeof fetch = fetch)
     const insecure = s.issuer.startsWith('http:');
     const options = { [client.customFetch]: call as client.CustomFetch, timeout: 10, ...(insecure ? { execute: [client.allowInsecureRequests] } : {}) };
     try {
-      const metadata = (await client.discovery(new URL(s.issuer), s.clientId, secret, undefined, options)).serverMetadata();
+      const discover = (issuer: string) => client.discovery(new URL(issuer), s.clientId, secret, undefined, options);
+      const found = await discover(s.issuer).catch((e) => {
+        // Some issuers end in a slash, such as Authentik's, and it is easily lost when the address is copied. Nothing else may differ.
+        if ((e as { code?: string }).code !== 'OAUTH_JSON_ATTRIBUTE_COMPARISON_FAILED') throw e;
+        return discover(s.issuer.endsWith('/') ? s.issuer.slice(0, -1) : `${s.issuer}/`);
+      });
+      const metadata = found.serverMetadata();
+      const algs = metadata.id_token_signing_alg_values_supported;
+      if (algs?.length && algs.every((a) => a.startsWith('HS'))) throw new SignInError('Your sign-in service has no signing key for Encorr. Choose one there (in Authentik, open the provider and set Signing Key), then save again.');
       const post = metadata.token_endpoint_auth_methods_supported?.includes('client_secret_post');
       const config = new client.Configuration(metadata, s.clientId, secret, post ? client.ClientSecretPost(secret) : client.ClientSecretBasic(secret));
       config[client.customFetch] = call as client.CustomFetch;
@@ -54,6 +62,7 @@ export function createOidc(db: Db, secrets: Secrets, call: typeof fetch = fetch)
       known = { key, config, until: Date.now() + 3_600_000 };
       return config;
     } catch (e) {
+      if (e instanceof SignInError) throw e;
       console.error(`The sign-in service could not be read. ${e}`);
       throw new SignInError('Encorr could not read the settings of the sign-in service. Check the issuer address.');
     }

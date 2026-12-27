@@ -10,13 +10,13 @@ const strangers = generateKeyPairSync('rsa', { modulusLength: 2048 });
 
 /** An OpenID Connect service that checks PKCE and really signs its tokens. */
 function fakeOidc() {
-  const s = { user: { sub: 'u1', email: 'kim@x.io', name: 'Kim', groups: [] as string[] } as Record<string, unknown>, claims: {} as Record<string, unknown>, key: keys.privateKey as KeyObject, seen: [] as string[] };
+  const s = { issuer: ISSUER, algs: ['RS256'], user: { sub: 'u1', email: 'kim@x.io', name: 'Kim', groups: [] as string[] } as Record<string, unknown>, claims: {} as Record<string, unknown>, key: keys.privateKey as KeyObject, seen: [] as string[] };
   const codes = new Map<string, { nonce: string; challenge: string }>();
   const fetch_ = (async (input: string | URL, init: RequestInit = {}) => {
     const url = new URL(String(input));
     s.seen.push(`${url} ${init.body ?? ''} ${new Headers(init.headers).get('authorization') ?? ''}`);
-    if (url.pathname === '/.well-known/openid-configuration') {
-      return Response.json({ issuer: ISSUER, authorization_endpoint: `${ISSUER}/auth`, token_endpoint: `${ISSUER}/token`, jwks_uri: `${ISSUER}/keys`, userinfo_endpoint: `${ISSUER}/me`, response_types_supported: ['code'], id_token_signing_alg_values_supported: ['RS256'], scopes_supported: ['openid', 'groups'] });
+    if (url.pathname === `${new URL(s.issuer).pathname.replace(/\/$/, '')}/.well-known/openid-configuration`) {
+      return Response.json({ issuer: s.issuer, authorization_endpoint: `${ISSUER}/auth`, token_endpoint: `${ISSUER}/token`, jwks_uri: `${ISSUER}/keys`, userinfo_endpoint: `${ISSUER}/me`, response_types_supported: ['code'], id_token_signing_alg_values_supported: s.algs, scopes_supported: ['openid', 'groups'] });
     }
     if (url.pathname === '/keys') return Response.json({ keys: [{ ...keys.publicKey.export({ format: 'jwk' }), kid: 'k', alg: 'RS256', use: 'sig' }] });
     if (url.pathname === '/me') return Response.json(s.user);
@@ -25,7 +25,7 @@ function fakeOidc() {
     codes.delete(body.get('code')!);
     if (!code || createHash('sha256').update(body.get('code_verifier')!).digest('base64url') !== code.challenge) return Response.json({ error: 'invalid_grant' }, { status: 400 });
     const now = Math.floor(Date.now() / 1000);
-    const part = `${b64(JSON.stringify({ alg: 'RS256', kid: 'k' }))}.${b64(JSON.stringify({ iss: ISSUER, aud: 'encorr', sub: s.user.sub, iat: now, exp: now + 300, nonce: code.nonce, ...s.claims }))}`;
+    const part = `${b64(JSON.stringify({ alg: 'RS256', kid: 'k' }))}.${b64(JSON.stringify({ iss: s.issuer, aud: 'encorr', sub: s.user.sub, iat: now, exp: now + 300, nonce: code.nonce, ...s.claims }))}`;
     return Response.json({ access_token: 'at', token_type: 'Bearer', id_token: `${part}.${sign('sha256', Buffer.from(part), s.key).toString('base64url')}` });
   }) as unknown as typeof fetch;
   /** What the browser brings back after signing in there. */
@@ -33,7 +33,7 @@ function fakeOidc() {
     const q = new URL(address).searchParams;
     const code = randomUUID();
     codes.set(code, { nonce: q.get('nonce')!, challenge: q.get('code_challenge')! });
-    return `?${new URLSearchParams({ code, state: q.get('state')!, iss: ISSUER })}`;
+    return `?${new URLSearchParams({ code, state: q.get('state')!, iss: s.issuer })}`;
   };
   return { ...s, state: s, fetch: fetch_, approve };
 }
@@ -138,6 +138,28 @@ describe('single sign-on', () => {
     expect((await t.go('oidc', { for: 'join', invite })).statusCode).toBe(410);
     t.store.updateUser(3, { disabled: true });
     expect((await t.go('oidc')).statusCode).toBe(403);
+  });
+  test('works with Authentik, whose issuer ends in a slash, however the address is pasted', async () => {
+    const t = await setup();
+    t.idp.state.issuer = `${ISSUER}/application/o/encorr/`;
+    for (const issuer of ['', '/', '/.well-known/openid-configuration'].map((end) => `${ISSUER}/application/o/encorr${end}`)) {
+      expect((await t.save({ issuer })).statusCode, issuer).toBe(200);
+      expect((await t.go('oidc')).json(), issuer).toEqual({ next: '/' });
+    }
+  });
+  test('an address that belongs to another issuer is still refused', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = await setup();
+    expect((await t.save({ issuer: 'https://other.example' })).statusCode).toBe(422);
+    quiet.mockRestore();
+  });
+  test('says what to change when the service has no signing key', async () => {
+    const t = await setup();
+    t.idp.state.algs = ['HS256'];
+    const r = await t.save();
+    expect(r.statusCode).toBe(422);
+    expect(r.json().error).toContain('signing key');
+    expect(t.oidc.get()).toBeNull();
   });
   test('settings keep the secret, only for the same address, and need HTTPS', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
