@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { CircleAlert, X } from 'lucide-react';
+import { ChevronLeft, CircleAlert, X } from 'lucide-react';
 import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import type { LidarrChoice, RequestOptions } from './api.ts';
 
 /** Names the browser tab after the page, which also tells screen reader users where they are. */
@@ -48,6 +49,9 @@ export function Check({ label, hint, checked, onChange }: { label: string; hint?
   );
 }
 
+/** Above the title of a page that is reached through Account. */
+export const BackToAccount = () => <Link to="/account" className="-ml-1.5 inline-flex min-h-11 items-center gap-1 rounded-lg pr-2 text-brand-light"><ChevronLeft size={20} aria-hidden />Account</Link>;
+
 export function PageState({ error, retry, loading = 'Loading…' }: { error: Error | null; retry: () => void; loading?: string }) {
   if (!error) return <p role="status" className="pt-24 text-center text-gray-300">{loading}</p>;
   return <div className="mx-auto max-w-md space-y-4 pt-16"><Problem error={error} /><button type="button" className="button-quiet w-full" onClick={retry}>Try again</button></div>;
@@ -61,19 +65,25 @@ export function Sheet({ label, title, detail, image, onClose, children }: { labe
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => { dialog.current?.showModal(); }, []);
-  const close = () => dialog.current?.close();
+  // Slides away first. Nothing depends on the movement ending, because people can switch movement off.
+  const close = () => {
+    const d = dialog.current;
+    if (!d || 'closing' in d.dataset) return;
+    d.dataset.closing = '';
+    setTimeout(() => d.close(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+  };
   return (
-    <dialog ref={dialog} onClose={onClose} onMouseDown={(e) => { if (e.target === dialog.current) close(); }} aria-labelledby={id}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-gray-700 bg-gray-800 text-gray-100 backdrop:bg-black/70 sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-2xl">
+    <dialog ref={dialog} onClose={onClose} onCancel={(e) => { e.preventDefault(); close(); }} onMouseDown={(e) => { if (e.target === dialog.current) close(); }} aria-labelledby={id}
+      className="sheet fixed inset-x-0 top-auto bottom-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-gray-800 text-left text-gray-100 shadow-2xl sm:inset-0 sm:m-auto sm:h-fit sm:max-w-lg sm:rounded-3xl">
       <div className="space-y-5 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
         <header className="flex items-start gap-4">
           {image}
           <div className="min-w-0 flex-1">
-            <p className="text-sm text-brand-light">{label}</p>
+            <p className="text-sm text-gray-400">{label}</p>
             <h2 id={id} className="text-xl font-bold wrap-anywhere">{title}</h2>
             {detail && <p className="text-gray-300 wrap-anywhere">{detail}</p>}
           </div>
-          <button type="button" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-700" aria-label="Close"><X size={20} aria-hidden /></button>
+          <button type="button" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/15" aria-label="Close"><X size={20} aria-hidden /></button>
         </header>
         {children(close)}
       </div>

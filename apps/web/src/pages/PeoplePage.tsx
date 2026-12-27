@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { NavLink, useParams } from 'react-router';
 import { api, can, type GroupDetails, type GroupInfo, type Limit, type LidarrChoice, type PeopleState, type Permission, type Person, type PersonLimit, type RequestOptions, type User } from '../api.ts';
 import { LimitFields, limitText, PermissionChecks, SECTIONS } from '../permissions.tsx';
-import { Check, Field, LidarrFields, PageState, Problem, Select, Sheet, useTitle } from '../ui.tsx';
+import { BackToAccount, Check, Field, LidarrFields, PageState, Problem, Select, Sheet, useTitle } from '../ui.tsx';
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const START: Limit = { count: 10, days: 7 };
@@ -249,7 +249,7 @@ export function PeoplePage({ me }: { me: User }) {
   return (
     <div className="max-w-3xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">People</h1>
+        <div><BackToAccount /><h1 className="text-3xl font-bold">People</h1></div>
         <button type="button" className="button" onClick={() => setOpen('invite')}><UserPlus size={18} aria-hidden />Invite someone</button>
       </header>
       {can(me, 'people.manage') && (

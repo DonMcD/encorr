@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
 import { api, can, type Defaults, type LidarrOptions, type LidarrState, type User } from '../api.ts';
-import { Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
+import { BackToAccount, Check, Field, PageState, Problem, Select, useTitle } from '../ui.tsx';
 import { ActivityLog } from './ActivityLog.tsx';
 import { NotificationSettings } from './NotificationSettings.tsx';
 import { YouTubeSettings } from './YouTubeSettings.tsx';
@@ -107,7 +107,7 @@ export function SettingsPage({ user }: { user: User }) {
   if (!current) return <Navigate to={`/settings/${sections[0]!.id}`} replace />;
   return (
     <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <h1 className="text-2xl font-bold">Settings</h1>
+      <div><BackToAccount /><h1 className="text-3xl font-bold">Settings</h1></div>
       <nav aria-label="Settings" className="flex overflow-x-auto border-b border-gray-700">
         {sections.map(({ id, label }) => <NavLink key={id} to={`/settings/${id}`} className={({ isActive }) => `flex min-h-11 shrink-0 items-center border-b-2 px-2.5 font-medium sm:px-4 ${isActive ? 'border-brand text-white' : 'border-transparent text-gray-300 hover:text-white'}`}>{label}</NavLink>)}
       </nav>

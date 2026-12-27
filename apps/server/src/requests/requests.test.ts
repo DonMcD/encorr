@@ -246,9 +246,9 @@ describe('people and notifications', () => {
 
 describe('through the web address', () => {
   const lidarrBody = { url: `${URL_}/`, key: 'good-key', defaults };
-  async function app() {
+  async function app(o: Parameters<typeof testApp>[0] = {}) {
     const lidarr = fakeLidarr();
-    const t = await testApp({ lidarrFetch: lidarr.fetch });
+    const t = await testApp({ lidarrFetch: lidarr.fetch, ...o });
     for (const [e, r] of [['admin@x.io', 'admin'], ['boss@x.io', 'manager'], ['a@x.io', 'user'], ['b@x.io', 'user']] as const) await t.addUser(e, r);
     const go = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
       t.app.inject({ method, url, headers: await t.as(who), ...(payload ? { payload } : {}) });
@@ -364,5 +364,56 @@ describe('through the web address', () => {
     const id = (await t.go('a@x.io', 'POST', '/api/requests', { kind: 'album', id: 1 })).json().request.id;
     expect((await t.go('boss@x.io', 'GET', '/api/request-options')).json().defaults.qualityProfileId).toBe(1);
     expect((await t.go('boss@x.io', 'GET', `/api/request-options?request=${id}`)).json().defaults.qualityProfileId).toBe(2);
+  });
+  describe('undo', () => {
+    const undoMs = 10_000;
+    const ask = (t: Awaited<ReturnType<typeof app>>, who: string) => t.go(who, 'POST', '/api/requests', { kind: 'album', id: 1 });
+    test('a new request waits before it is sent, and undoing it leaves nothing behind', async () => {
+      const t = await app({ undoMs });
+      const made = (await ask(t, 'boss@x.io')).json();
+      expect(made).toMatchObject({ undo: true, request: { status: 'approved' } });
+      expect(t.requests.due()).toEqual([]);
+      expect((await t.go('boss@x.io', 'POST', `/api/requests/${made.request.id}/undo`)).statusCode).toBe(200);
+      expect(t.requests.get(made.request.id)).toBeNull();
+      expect((await t.go('boss@x.io', 'GET', '/api/albums/1')).json().status).toBeNull();
+    });
+    test('is refused once the request may be on its way', async () => {
+      const t = await app({ undoMs });
+      const { id } = (await ask(t, 'boss@x.io')).json().request;
+      t.requests.wake();
+      expect(t.requests.due()).toHaveLength(1);
+      const late = await t.go('boss@x.io', 'POST', `/api/requests/${id}/undo`);
+      expect(late.statusCode).toBe(409);
+      expect(late.json().error).toContain('too late');
+      expect(t.requests.get(id)).not.toBeNull();
+    });
+    test('takes only that person off, even for a manager, and joining has no undo', async () => {
+      const t = await app({ undoMs });
+      const { id } = (await ask(t, 'boss@x.io')).json().request;
+      expect((await ask(t, 'a@x.io')).json()).toMatchObject({ joined: true, undo: false });
+      expect((await t.go('b@x.io', 'POST', `/api/requests/${id}/undo`)).statusCode).toBe(404);
+      expect((await t.go('boss@x.io', 'POST', `/api/requests/${id}/undo`)).statusCode).toBe(200);
+      expect(t.requests.get(id)!.requestedBy.map((p) => p.name)).toEqual(['a@x.io']);
+    });
+    test('admins are not told about a request that was undone, and the limit is given back', async () => {
+      const sent: string[] = [];
+      const t = await app({ undoMs, notifyFetch: async (_u, init) => { sent.push(String(init!.body)); return new Response(null, { status: 204 }); } });
+      t.notifier.save('webhook', 'https://hook.test/x', ['pending']);
+      const queued = () => t.db.prepare('SELECT * FROM outbox').all();
+      const { id } = (await ask(t, 'a@x.io')).json().request;
+      await t.notifier.flush();
+      expect(sent).toEqual([]);
+      expect(queued()).toHaveLength(1);
+      await t.go('a@x.io', 'POST', `/api/requests/${id}/undo`);
+      expect(queued()).toEqual([]);
+      expect(t.requests.recent(t.db.prepare("SELECT id FROM user WHERE email='a@x.io'").get()!.id as number, 7)).toBe(0);
+      // Kept in the database, so a restart does not lose it.
+      await ask(t, 'a@x.io');
+      t.db.prepare('UPDATE outbox SET next_try_at=0').run();
+      await t.notifier.flush();
+      expect(sent).toHaveLength(1);
+      expect(JSON.parse(sent[0]!)).toMatchObject({ event: 'pending', title: 'In Rainbows' });
+      expect(JSON.parse(sent[0]!)).not.toHaveProperty('requestId');
+    });
   });
 });

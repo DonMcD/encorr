@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
+import { ChevronRight, LogOut, Settings, UsersRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { api, type Connections, type Device, type User } from '../api.ts';
+import { api, can, type Connections, type Device, type User } from '../api.ts';
 import { Field, Problem, useTitle } from '../ui.tsx';
 import { forgetSearches } from '../recent.ts';
 import { useFollow, useFollowing } from '../FollowButton.tsx';
@@ -71,6 +71,20 @@ function FollowedArtists() {
   );
 }
 
+export const seesPeople = (u: User) => can(u, 'people.manage') || can(u, 'people.invite');
+export const seesSettings = (u: User) => can(u, 'settings.manage') || can(u, 'activity.view');
+
+/** Running Encorr is not part of everyday use, so it lives here and not in the menu. */
+function Manage({ user }: { user: User }) {
+  const links = [...(seesPeople(user) ? [{ to: '/people', label: 'People', Icon: UsersRound }] : []), ...(seesSettings(user) ? [{ to: '/settings', label: 'Settings', Icon: Settings }] : [])];
+  if (!links.length) return null;
+  return (
+    <nav aria-label="Manage Encorr" className="panel divide-y divide-gray-700 overflow-hidden p-0">
+      {links.map(({ to, label, Icon }) => <Link key={to} to={to} className="flex min-h-14 items-center gap-4 px-5 font-medium transition-colors -outline-offset-2 hover:bg-white/5"><Icon size={20} className="text-brand-light" aria-hidden />{label}<ChevronRight size={20} className="ml-auto text-gray-500" aria-hidden /></Link>)}
+    </nav>
+  );
+}
+
 export function AccountPage({ user }: { user: User }) {
   const client = useQueryClient();
   useTitle('Account');
@@ -92,6 +106,7 @@ export function AccountPage({ user }: { user: User }) {
         <button type="button" className="button-quiet" onClick={() => signOut.mutate()} disabled={signOut.isPending}><LogOut size={18} aria-hidden />Sign out</button>
       </header>
       <Problem error={signOut.error} />
+      <Manage user={user} />
       <FollowedArtists />
       {!!connections.data?.connections.length && <ConnectedAccounts data={connections.data} />}
       {connections.data?.hasPassword === false ? <section className="panel"><h2 className="text-lg font-semibold">Password</h2><p className="text-gray-300">You sign in with a connected account, so you have no password here. Ask an admin for a password reset link if you want one.</p></section> : <section className="panel">

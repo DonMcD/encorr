@@ -3,18 +3,18 @@ import { History, Search } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent as KeyPress } from 'react';
 import { useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { api, type SearchItem, type SearchResult } from '../api.ts';
-import { GRID, MusicCard, TYPES } from '../components.tsx';
+import { by, GRID, MusicCard } from '../components.tsx';
 import { PreviewButton } from '../preview.tsx';
 import { forgetSearches, recentSearches, rememberSearch } from '../recent.ts';
 import { Problem, useTitle } from '../ui.tsx';
 import { Discover, GenreLinks } from './Discover.tsx';
 
 const detail = (i: SearchItem) =>
-  i.kind === 'artist' ? 'Artist' : i.kind === 'song' ? `${i.artist} · on ${i.albumTitle}` : `${i.artist} · ${TYPES[i.type] ?? 'Album'}`;
+  i.kind === 'artist' ? '' : i.kind === 'song' ? `${i.artist} · on ${i.albumTitle}` : by(i.artist, i.type);
 
 function Section({ title, items }: { title: string; items: SearchItem[] }) {
   if (!items.length) return null;
-  return <section className="mt-8"><h2 className="mb-4 text-xl font-bold">{title}</h2><ul className={GRID}>{items.map((i) => <MusicCard key={i.id} to={i.kind === 'artist' ? `/artist/${i.id}` : `/album/${i.albumId}`} title={i.title} detail={detail(i)} image={i.image} round={i.kind === 'artist'} status={i.status} action={i.preview && <PreviewButton id={i.id} title={i.title} cover />} />)}</ul></section>;
+  return <section className="mt-10"><h2 className="mb-4 text-xl font-bold tracking-tight md:text-2xl">{title}</h2><ul className={GRID}>{items.map((i) => <MusicCard key={i.id} to={i.kind === 'artist' ? `/artist/${i.id}` : `/album/${i.albumId}`} title={i.title} detail={detail(i)} image={i.image} round={i.kind === 'artist'} status={i.status} action={i.preview && <PreviewButton id={i.id} title={i.title} cover />} />)}</ul></section>;
 }
 
 /** Opening the keyboard at once would hide the page on a phone. */
@@ -38,6 +38,14 @@ export function SearchPage({ userId }: { userId: number }) {
   const input = useRef<HTMLInputElement>(null);
   const found = useRef<HTMLDivElement>(null);
   const [recent, setRecent] = useState(() => recentSearches(userId));
+  // Once covers pass behind the search box it turns to frosted glass, and the top of the page fades out.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const look = () => setScrolled(scrollY > 40);
+    look();
+    addEventListener('scroll', look, { passive: true });
+    return () => removeEventListener('scroll', look);
+  }, []);
   useTitle(q ? `“${q}”` : 'Discover');
 
   // Pressing Discover, or going back, changes the address without leaving this page.
@@ -90,13 +98,16 @@ export function SearchPage({ userId }: { userId: number }) {
 
   return (
     <>
-      <div className="sticky top-0 z-10 -mx-4 bg-gray-900/95 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur md:-mx-8 md:px-8">
-        <h1 className="sr-only">Search music</h1>
+      <div aria-hidden className="aura pointer-events-none fixed inset-0 -z-10 md:left-60" />
+      <h1 className="pt-[max(1.5rem,env(safe-area-inset-top))] text-4xl font-bold md:pt-10">Discover</h1>
+      {/* As wide as the page and without an end, so it has no visible edges. */}
+      <div aria-hidden className={`pointer-events-none fixed inset-x-0 top-0 z-10 h-32 bg-linear-to-b from-gray-900 via-gray-900/60 to-transparent transition-opacity duration-300 md:left-60 ${scrolled ? '' : 'opacity-0'}`} />
+      <div className="sticky top-0 z-10 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <label className="relative block">
           <span className="sr-only">Search artists, albums, songs and genres</span>
-          <Search size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-gray-400" aria-hidden />
+          <Search size={20} className="pointer-events-none absolute z-10 top-1/2 left-4 -translate-y-1/2 text-gray-300" aria-hidden />
           <input ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') remember(); else onArrow(e); }} enterKeyHint="search" maxLength={200} autoComplete="off" autoFocus={HAS_KEYBOARD}
-            placeholder="Artists, albums, songs or genres" className="min-h-12 w-full rounded-full border border-gray-600 bg-gray-800 pr-4 pl-12 text-base placeholder:text-gray-400" />
+            placeholder="Artists, albums, songs or genres" className={`min-h-12 w-full rounded-full border border-transparent pr-4 pl-12 text-base transition-colors duration-300 outline-none focus:border-gray-400 ${scrolled ? 'bg-gray-700/70 shadow-lg shadow-black/30 backdrop-blur-xl placeholder:text-gray-300' : 'bg-white/10 placeholder:text-gray-400'}`} />
         </label>
       </div>
       <div aria-live="polite" className="text-gray-300">

@@ -28,9 +28,10 @@ export function StatusBadge({ status, cover }: { status: keyof typeof BADGES; co
 
 export function Art({ src, round, className = '' }: { src: string; round?: boolean; className?: string }) {
   const [broken, setBroken] = useState(false);
+  const [ready, setReady] = useState(false);
   return (
-    <div className={`grid aspect-square place-items-center overflow-hidden bg-gray-800 ring-1 ring-gray-700 ${round ? 'rounded-full' : 'rounded-xl'} ${className}`}>
-      {src && !broken ? <img src={src} alt="" loading="lazy" className="size-full object-cover" onError={() => setBroken(true)} /> : <Music size="35%" className="text-gray-500" aria-hidden />}
+    <div className={`grid aspect-square place-items-center overflow-hidden bg-gray-800 ${round ? 'rounded-full' : 'rounded-lg'} ${className}`}>
+      {src && !broken ? <img src={src} alt="" loading="lazy" ref={(img) => { if (img?.complete) setReady(true); }} onLoad={() => setReady(true)} className={`size-full object-cover transition-opacity duration-300 ${ready ? '' : 'opacity-0'}`} onError={() => setBroken(true)} /> : <Music size="35%" className="text-gray-500" aria-hidden />}
     </div>
   );
 }
@@ -38,13 +39,13 @@ export function Art({ src, round, className = '' }: { src: string; round?: boole
 export function MusicCard({ to, title, detail, reason, image, round, status, action }: { action?: ReactNode; to: string; title: string; detail: string; reason?: string; image: string; round?: boolean; status: ItemStatus | RequestStatus }) {
   return (
     <li className="relative min-w-0">
-      <Link to={to} className={`group block rounded-xl ${round ? 'text-center' : ''}`}>
-        <div className="relative transition-transform group-hover:scale-[1.03]">
+      <Link to={to} className={`group block rounded-lg ${round ? 'text-center' : ''}`}>
+        <div className="relative transition duration-200 group-hover:brightness-110 group-active:scale-[0.98]">
           <Art src={image} round={!!round} />
           {status && <span className={`absolute flex ${round ? 'inset-x-0 bottom-0 justify-center' : 'top-2 left-2'}`}><StatusBadge status={status} cover /></span>}
         </div>
-        <p className="mt-2 line-clamp-2 font-semibold wrap-anywhere">{title}</p>
-        {detail && <p className="line-clamp-2 text-sm text-gray-400 wrap-anywhere">{detail}</p>}
+        <p className="mt-2.5 truncate font-medium" title={title}>{title}</p>
+        {detail && <p className="truncate text-sm text-gray-400">{detail}</p>}
         {reason && <p className="mt-0.5 line-clamp-2 text-xs text-brand-light wrap-anywhere">{reason}</p>}
       </Link>
       {/* Beside the link, not in it: a button inside a link confuses screen readers. */}
@@ -53,5 +54,7 @@ export function MusicCard({ to, title, detail, reason, image, round, status, act
   );
 }
 
-export const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
+export const GRID = 'grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
+/** Most things are albums, so only the others say what they are. */
+export const by = (artist: string, type: string) => (type === 'album' || !TYPES[type] ? artist : `${artist} · ${TYPES[type]}`);
 export const TYPES: Record<string, string> = { album: 'Album', ep: 'EP', single: 'Single', compile: 'Compilation' };

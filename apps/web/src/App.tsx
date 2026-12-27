@@ -1,23 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { Compass, ListMusic, Settings, UserRound, UsersRound } from 'lucide-react';
-import { Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router';
+import { Compass, ListMusic, UserRound } from 'lucide-react';
+import { Link, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { api, can, type MyRequests, type Status, type User } from './api.ts';
 import { AlbumPage, ArtistPage } from './pages/MusicPages.tsx';
 import { RequestsPage } from './pages/RequestsPage.tsx';
 import { JoinPage } from './pages/JoinPage.tsx';
 import { PeoplePage } from './pages/PeoplePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
-import { AccountPage } from './pages/AccountPage.tsx';
+import { AccountPage, seesPeople, seesSettings } from './pages/AccountPage.tsx';
 import { ImportPage } from './pages/ImportPage.tsx';
 import { GenrePage } from './pages/Discover.tsx';
 import { SignedInPage } from './pages/SignedInPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
 import { LoginPage, SetupPage } from './pages/SignInPages.tsx';
 
-const NAV: { to: string; label: string; Icon: typeof Compass; show?: (u: User) => boolean }[] = [
-  { to: '/', label: 'Discover', Icon: Compass }, { to: '/requests', label: 'Requests', Icon: ListMusic },
-  { to: '/people', label: 'People', Icon: UsersRound, show: (u) => can(u, 'people.manage') || can(u, 'people.invite') }, { to: '/settings', label: 'Settings', Icon: Settings, show: (u) => can(u, 'settings.manage') || can(u, 'activity.view') }, { to: '/account', label: 'Account', Icon: UserRound },
+/** `holds` are the pages that are reached through this one, so its place in the menu stays lit. */
+const NAV: { to: string; label: string; Icon: typeof Compass; holds: string[] }[] = [
+  { to: '/', label: 'Discover', Icon: Compass, holds: ['album', 'artist', 'genre'] }, { to: '/requests', label: 'Requests', Icon: ListMusic, holds: ['import'] },
+  { to: '/account', label: 'Account', Icon: UserRound, holds: ['people', 'settings'] },
 ];
 
 export function Logo() {
@@ -58,41 +59,43 @@ export function App() {
   if (pathname === '/signed-in') return <SignedInPage />;
   if (!user) return <LoginPage plex={status.data.plex} oidc={status.data.oidc} />;
 
-  const nav = NAV.filter((n) => !n.show || n.show(user));
+  const [, first = '', second = ''] = pathname.split('/');
+  const lit = (n: (typeof NAV)[number]) => n.to === `/${first}` || n.holds.includes(first);
+  // Moving between the tabs of one page is not a new page.
+  const page = ['album', 'artist', 'genre'].includes(first) ? `${first}/${second}` : first;
   const waiting = can(user, 'requests.manage') ? (mine.data?.waiting ?? 0) : 0;
   const counts: Record<string, { count: number; what: string }> = { '/requests': { count: waiting, what: 'waiting for approval' }, '/': { count: news.data?.unseen ?? 0, what: 'new from artists you follow' } };
   return (
-    <div className="md:pl-60">
+    <div className="relative flow-root md:pl-60">
       <a href="#main" className="button fixed top-2 left-2 z-30 -translate-y-20 focus:translate-y-0">Skip to the page</a>
-      <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-gray-700 bg-gray-800/60 p-4 md:flex">
+      <nav aria-label="Main" className="fixed inset-y-0 left-0 hidden w-60 flex-col bg-gray-950 p-4 md:flex">
         <Link to="/" className="mb-8 self-start rounded-lg px-1 pt-2"><Logo /></Link>
-        {nav.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 font-medium transition-colors ${isActive ? 'bg-brand text-ink' : 'text-gray-300 hover:bg-gray-700'}`}>
-            <Icon size={20} aria-hidden />{label}{counts[to] && <Count {...counts[to]} className="ml-auto" />}
-          </NavLink>
-        ))}
-        <p className="mt-auto truncate px-3 text-sm text-gray-400">{user.name}</p>
+        {NAV.map((n) => { const { to, label, Icon } = n; return (
+          <Link key={to} to={to} aria-current={pathname === to ? 'page' : lit(n) ? 'true' : undefined} className={`mb-1 flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium transition-colors ${lit(n) ? 'bg-white/10 text-white' : 'text-gray-300 hover:bg-white/5'}`}>
+            <Icon size={20} className={lit(n) ? 'text-brand-light' : ''} aria-hidden />{label}{counts[to] && <Count {...counts[to]} className="ml-auto" />}
+          </Link>
+        ); })}
       </nav>
       <main id="main" tabIndex={-1} className="outline-none mx-auto max-w-7xl px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:px-8 md:pb-12">
-        <Routes>
+        <div key={page} className="animate-appear"><Routes>
           <Route path="/" element={<SearchPage userId={user.id} />} />
           <Route path="/album/:id" element={<AlbumPage user={user} />} />
           <Route path="/artist/:id" element={<ArtistPage user={user} />} />
           <Route path="/requests" element={<RequestsPage user={user} />} />
           {can(user, 'request.albums') && <Route path="/import" element={<ImportPage user={user} />} />}
           <Route path="/genre/:id" element={<GenrePage />} />
-          {nav.some((n) => n.to === '/settings') && <Route path="/settings/:section?" element={<SettingsPage user={user} />} />}
-          {nav.some((n) => n.to === '/people') && <Route path="/people/:section?" element={<PeoplePage me={user} />} />}
+          {seesSettings(user) && <Route path="/settings/:section?" element={<SettingsPage user={user} />} />}
+          {seesPeople(user) && <Route path="/people/:section?" element={<PeoplePage me={user} />} />}
           <Route path="/account" element={<AccountPage user={user} />} />
           <Route path="*" element={<h1 className="pt-16 text-center text-gray-300">That page does not exist.</h1>} />
-        </Routes>
+        </Routes></div>
       </main>
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-gray-700 bg-gray-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {nav.map(({ to, label, Icon }) => (
-          <NavLink key={to} to={to} className={({ isActive }) => `relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${isActive ? 'text-brand-light' : 'text-gray-400'}`}>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex bg-gray-950/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+        {NAV.map((n) => { const { to, label, Icon } = n; return (
+          <Link key={to} to={to} aria-current={pathname === to ? 'page' : lit(n) ? 'true' : undefined} className={`relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium ${lit(n) ? 'text-brand-light' : 'text-gray-400'}`}>
             <Icon size={22} aria-hidden />{label}{counts[to] && <Count {...counts[to]} className="absolute top-1 left-1/2 ml-1.5" />}
-          </NavLink>
-        ))}
+          </Link>
+        ); })}
       </nav>
     </div>
   );

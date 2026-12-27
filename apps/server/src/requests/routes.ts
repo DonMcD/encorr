@@ -36,7 +36,9 @@ export interface ArtistPageData { id: number; name: string; image: string; statu
 /** Folder and profile choices are left out: people see what they asked for, not how the server is set up. */
 export type RequestView = Pick<MusicRequest, 'id' | 'kind' | 'status' | 'deezerId' | 'title' | 'artist' | 'image' | 'monitor' | 'note' | 'createdAt'> & { requestedBy: string[]; mine: boolean };
 
-export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; ask: Ask; onChange: () => void; spend: Spend }
+export interface Requested { request: RequestView; joined: boolean; undo: boolean }
+
+export interface RequestRouteOptions { requests: Requests; library: Library; deezer: Deezer; settings: LidarrSettings; store: Store; people: People; notifier: Notifier; ask: Ask; onChange: () => void; spend: Spend; undoMs?: number | undefined }
 
 /** Adds what is already owned or requested to search results. */
 export function addStatuses(r: SearchResult, requests: Requests, library: Library) {
@@ -49,8 +51,8 @@ export function addStatuses(r: SearchResult, requests: Requests, library: Librar
   return { ...r, top: r.top && add(r.top), artists: r.artists.map(add), albums: r.albums.map(add), songs: r.songs.map(add) };
 }
 
-export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, ask, onChange, spend }: RequestRouteOptions) {
-  const tell = (event: Parameters<Notifier['add']>[0], id: number) => { const r = requests.get(id); if (r) { notifier.add(event, r); void notifier.flush(); } };
+export function registerRequests(app: FastifyInstance, { requests, library, deezer, settings, store, people, notifier, ask, onChange, spend, undoMs = 10_000 }: RequestRouteOptions) {
+  const tell = (event: Parameters<Notifier['add']>[0], id: number, waitMs = 0) => { const r = requests.get(id); if (r) { notifier.add(event, r, waitMs); void notifier.flush(); } };
   const view = (r: MusicRequest, me: User): RequestView => ({
     id: r.id, kind: r.kind, status: r.status, deezerId: r.deezerId, title: r.title, artist: r.artist, image: r.image, monitor: r.monitor, createdAt: r.createdAt,
     // Notes can name server problems, which only matter to those who can fix them.
@@ -104,11 +106,11 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
       const a = await deezer.artist(body.data.id);
       item = { title: a.name, artist: a.name, image: artworkPath(a.picture_medium) };
     }
-    const r = ask(user, req.ip, { kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options });
+    const r = ask(user, req.ip, { kind: body.data.kind, deezerId: body.data.id, ...item, monitor: body.data.kind === 'album' ? 'album' : body.data.monitor, options: body.data.options, holdMs: undoMs });
     if (!r.ok) return reply.code(r.code).send({ error: r.error });
-    if (r.waiting) tell('pending', r.request.id);
+    if (r.waiting) tell('pending', r.request.id, undoMs);
     onChange();
-    return { request: view(r.request, user), joined: r.joined };
+    return { request: view(r.request, user), joined: r.joined, undo: !r.joined && undoMs > 0 } satisfies Requested;
   });
 
   app.get('/api/requests', async (req, reply) => {
@@ -132,7 +134,19 @@ export function registerRequests(app: FastifyInstance, { requests, library, deez
     return { ok: true };
   });
 
-  /** What the signed-in person may still ask for, shown before they confirm. */
+  /** For just after asking. Unlike cancelling, it takes only this person off, whoever they are. */
+  app.post('/api/requests/:id/undo', async (req, reply) => {
+    const { user } = req.session!;
+    const p = Id.safeParse(req.params);
+    const r = p.success ? requests.get(p.data.id) : null;
+    if (!r?.requestedBy.some((x) => x.id === user.id)) return reply.code(404).send({ error: 'That request does not exist.' });
+    if (!requests.undo(r.id, user.id)) return reply.code(409).send({ error: 'It is too late to undo this. It is already on its way.' });
+    if (!requests.get(r.id)) notifier.forget(r.id);
+    store.audit('request_removed', req.ip, user.id, { title: r.title });
+    return { ok: true };
+  });
+
+  /** What the signed-in person may still ask for. */
   app.get('/api/me/requests', async (req) => {
     const { user } = req.session!;
     const limit = people.limit(user.id);

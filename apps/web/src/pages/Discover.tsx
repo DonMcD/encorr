@@ -1,31 +1,44 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, type DiscoverData, type ForYouData, type GenreData, type GenreLink, type NewsData, type RequestList } from '../api.ts';
-import { GRID, MusicCard, TYPES } from '../components.tsx';
+import { by, GRID, MusicCard } from '../components.tsx';
 import { PageState, Problem, useTitle } from '../ui.tsx';
 
 /** A row that scrolls sideways: swipe on a phone, buttons for a mouse. */
 export function Row({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   const list = useRef<HTMLUListElement>(null);
   const move = (way: 1 | -1) => list.current?.scrollBy({ left: way * list.current.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  const arrow = 'hidden size-11 place-items-center rounded-lg text-gray-300 hover:bg-gray-800 md:grid';
+  const [more, setMore] = useState({ back: false, on: false });
+  useEffect(() => {
+    const ul = list.current!;
+    const look = () => setMore((old) => {
+      const next = { back: ul.scrollLeft > 4, on: ul.scrollLeft + ul.clientWidth < ul.scrollWidth - 4 };
+      return next.back === old.back && next.on === old.on ? old : next;
+    });
+    look();
+    ul.addEventListener('scroll', look, { passive: true });
+    const size = new ResizeObserver(look);
+    size.observe(ul);
+    return () => { ul.removeEventListener('scroll', look); size.disconnect(); };
+  }, [children]);
+  const arrow = 'hidden size-11 place-items-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent md:grid';
   return (
-    <section className="mt-8">
-      <div className="mb-3 flex min-h-11 items-center"><div className="min-w-0 flex-1"><h2 className="text-xl font-bold">{title}</h2>{note && <p className="text-sm text-gray-400 wrap-anywhere">{note}</p>}</div>
-        <button type="button" className={arrow} onClick={() => move(-1)} aria-label={`${title}: back`}><ChevronLeft size={22} aria-hidden /></button>
-        <button type="button" className={arrow} onClick={() => move(1)} aria-label={`${title}: more`}><ChevronRight size={22} aria-hidden /></button>
+    <section className="mt-10">
+      <div className="mb-2 flex min-h-11 items-center"><div className="min-w-0 flex-1"><h2 className="text-xl font-bold tracking-tight md:text-2xl">{title}</h2>{note && <p className="text-sm text-gray-400 wrap-anywhere">{note}</p>}</div>
+        {(more.back || more.on) && <><button type="button" className={arrow} disabled={!more.back} onClick={() => move(-1)} aria-label={`${title}: back`}><ChevronLeft size={22} aria-hidden /></button>
+        <button type="button" className={arrow} disabled={!more.on} onClick={() => move(1)} aria-label={`${title}: more`}><ChevronRight size={22} aria-hidden /></button></>}
       </div>
-      <ul ref={list} className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pt-2 pb-3 *:w-36 *:shrink-0 *:snap-start sm:*:w-44 md:-mx-8 md:scroll-px-8 md:px-8">{children}</ul>
+      <ul ref={list} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 py-2 *:w-40 *:shrink-0 *:snap-start sm:*:w-48 md:gap-5 md:-mx-8 md:scroll-px-8 md:px-8">{children}</ul>
     </section>
   );
 }
-const Waiting = () => <>{Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden><div className="aspect-square animate-pulse rounded-xl bg-gray-800" /><div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-gray-800" /></li>)}</>;
+const Waiting = () => <>{Array.from({ length: 8 }, (_, i) => <li key={i} aria-hidden><div className="aspect-square animate-pulse rounded-lg bg-gray-800" /><div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-gray-800" /></li>)}</>;
 
 type Albums = DiscoverData['albums'];
-const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} image={a.image} status={a.status} />);
-export const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="Artist" image={a.image} round status={a.status} />);
+const albumCards = (albums: Albums) => albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={by(a.artist, a.type)} image={a.image} status={a.status} />);
+export const artistCards = (artists: DiscoverData['artists']) => artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="" image={a.image} round status={a.status} />);
 
 export function GenreLinks({ genres }: { genres: GenreLink[] }) {
   return <ul className="flex flex-wrap gap-3">{genres.map((g) => <li key={g.id}><Link to={`/genre/${encodeURIComponent(g.id)}`} className="button-quiet">{g.name}</Link></li>)}</ul>;
@@ -44,11 +57,10 @@ function ForYou() {
   if (!q.data) return <Row title="Albums for you" note="Finding music you might like…"><Waiting /></Row>;
   const s = q.data.suggestions;
   if (!s) return <section className="mt-8"><h2 className="text-xl font-bold">For you</h2><p className="mt-1 text-gray-300">Request something you love, and music like it will appear here.</p></section>;
-  const like = (name: string) => `Because you requested ${name}`;
   return (
     <>
-      {s.albums.length > 0 && <Row title="Albums for you" note={`From your requests, such as ${list(s.basedOn)}. Only you see this.`}>{s.albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={a.artist} reason={like(a.because)} image={a.image} status={a.status} />)}</Row>}
-      {s.artists.length > 0 && <Row title="Artists for you">{s.artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="" reason={like(a.because)} image={a.image} round status={a.status} />)}</Row>}
+      {s.albums.length > 0 && <Row title="Albums for you" note={`Because you requested ${list(s.basedOn)}`}>{s.albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={a.artist} image={a.image} status={a.status} />)}</Row>}
+      {s.artists.length > 0 && <Row title="Artists for you">{s.artists.map((a) => <MusicCard key={a.id} to={`/artist/${a.id}`} title={a.name} detail="" image={a.image} round status={a.status} />)}</Row>}
     </>
   );
 }
@@ -65,7 +77,7 @@ function FromFollowed() {
     api('/me/news/seen', { method: 'POST', body: { until: Math.max(...unseen.map((a) => a.foundAt)) } }).then(() => client.invalidateQueries({ queryKey: ['news', 'count'] }), () => {});
   }, [albums, client]);
   if (!albums?.length) return null;
-  return <Row title="New from artists you follow">{albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={`${a.artist} · ${TYPES[a.type] ?? 'Album'}`} {...(a.isNew ? { reason: 'New' } : {})} image={a.image} status={a.status} />)}</Row>;
+  return <Row title="New from artists you follow">{albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={by(a.artist, a.type)} {...(a.isNew ? { reason: 'New' } : {})} image={a.image} status={a.status} />)}</Row>;
 }
 
 export function Discover() {
@@ -83,7 +95,7 @@ export function Discover() {
         {/* Left out when there is nothing to show, because the rest of the page still works. */}
         {!fresh.isError && fresh.data?.albums.length !== 0 && <Row title="New releases">{fresh.data ? albumCards(fresh.data.albums) : <Waiting />}</Row>}
         <Row title="Popular artists">{home.data ? artistCards(home.data.artists) : <Waiting />}</Row>
-        {home.data && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Genres</h2><GenreLinks genres={home.data.genres} /><p className="mt-4 text-sm text-gray-400">Looking for something else? Search for any genre, such as shoegaze or bossa nova.</p></section>}
+        {home.data && <section className="mt-10"><h2 className="mb-4 text-xl font-bold tracking-tight md:text-2xl">Genres</h2><GenreLinks genres={home.data.genres} /><p className="mt-4 text-sm text-gray-400">Looking for something else? Search for any genre, such as shoegaze or bossa nova.</p></section>}
       </>}
     </>
   );

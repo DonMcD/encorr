@@ -2,7 +2,7 @@ import type { SearchItem as Found } from '../../server/src/search/search.ts';
 import type { LidarrOptions } from '../../server/src/lidarr/client.ts';
 import type { Defaults } from '../../server/src/lidarr/settings.ts';
 import type { ItemStatus } from '../../server/src/requests/library.ts';
-import type { AlbumPageData, ArtistPageData, RequestView } from '../../server/src/requests/routes.ts';
+import type { AlbumPageData, ArtistPageData, Requested, RequestView } from '../../server/src/requests/routes.ts';
 import type { RequestStatus } from '../../server/src/requests/store.ts';
 import type { Channel, Event } from '../../server/src/notifications/notify.ts';
 import type { GenreLink } from '../../server/src/discover/genres.ts';
@@ -17,7 +17,7 @@ import type { OidcSettings } from '../../server/src/sign-in/oidc.ts';
 import type { PlexSettings } from '../../server/src/sign-in/plex.ts';
 import type { SessionInfo } from '../../server/src/auth/store.ts';
 
-export type { ImportData, ImportResult, NewsData, ForYouData, GenreLink, AlbumPageData, ArtistPageData, Channel, Defaults, DiscoverData, Event, GenreData, GroupDetails, Invite, Limit, OidcSettings, Permission, Person, PersonLimit, PlexSettings, Provider, ItemStatus, LidarrOptions, RequestStatus, RequestView, User };
+export type { ImportData, ImportResult, NewsData, ForYouData, GenreLink, AlbumPageData, ArtistPageData, Channel, Defaults, DiscoverData, Event, GenreData, GroupDetails, Invite, Limit, OidcSettings, Permission, Person, PersonLimit, PlexSettings, Provider, ItemStatus, LidarrOptions, RequestStatus, Requested, RequestView, User };
 export type SearchItem = Found & { status: ItemStatus };
 export interface SearchResult { top: SearchItem | null; artists: SearchItem[]; albums: SearchItem[]; songs: SearchItem[]; partial: boolean; genres: GenreLink[] }
 export interface Following { artists: DiscoverArtist[] }

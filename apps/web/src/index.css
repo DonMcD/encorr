@@ -6,20 +6,56 @@
   --color-brand-light: #c9a6ff;
   --color-brand-deep: #2a1747;
   --color-ink: #15161b;
+  /* Greys between the guide's background, charcoal and off-white, so nothing looks blue. */
+  --color-gray-950: #0c0d10;
+  --color-gray-900: #15161b;
+  --color-gray-800: #1f2127;
+  --color-gray-700: #2d2f37;
+  --color-gray-600: #474a55;
+  --color-gray-500: #777b87;
+  --color-gray-400: #a1a4ae;
+  --color-gray-300: #c4c6cd;
+  --color-gray-200: #dcdde1;
+  --color-gray-100: #eeeef0;
+  --ease-calm: cubic-bezier(0.32, 0.72, 0, 1);
+  --animate-appear: appear 0.35s ease-out;
+  @keyframes appear { from { opacity: 0; } }
 }
 
 @layer base {
   html { color-scheme: dark; }
   body { @apply bg-gray-900 text-gray-100 antialiased; min-height: 100dvh; }
+  h1 { @apply tracking-tight; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
   button { cursor: pointer; }
   summary::after { content: '▾' / ''; margin-left: auto; @apply text-xl leading-none text-gray-300; }
   details[open] > summary::after { rotate: 180deg; }
-  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
 }
 @layer components {
-  .field { @apply min-h-11 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 text-base text-gray-100 placeholder:text-gray-400; }
-  .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 font-semibold text-ink transition-colors hover:bg-brand-light disabled:cursor-default disabled:opacity-60; }
-  .button-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-600 px-4 font-medium text-gray-100 transition-colors hover:bg-gray-800 disabled:opacity-60; }
-  .panel { @apply rounded-xl border border-gray-700 bg-gray-800/50 p-5; }
+  .field { @apply min-h-11 w-full rounded-xl border border-gray-600 bg-gray-800 px-3.5 text-base text-gray-100 placeholder:text-gray-400; }
+  .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 font-semibold text-ink transition duration-200 hover:bg-brand-light active:scale-[0.97] disabled:cursor-default disabled:opacity-60; }
+  .button-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white/10 px-5 font-medium text-gray-100 transition duration-200 hover:bg-white/15 active:scale-[0.97] disabled:opacity-60; }
+  .panel { @apply rounded-2xl bg-gray-800 p-5; }
+  /* The colours of a cover, spread behind the top of its page. */
+  .glow { mask-image: linear-gradient(to bottom, black, transparent); }
+  /* Discover has no cover to take colour from, so it uses the brand's violet, warmer on one side and cooler on the other. */
+  .aura {
+    background:
+      radial-gradient(75% 60% at 12% 0%, rgb(169 112 255 / 0.16), transparent),
+      radial-gradient(65% 55% at 95% 5%, rgb(86 104 255 / 0.1), transparent),
+      radial-gradient(90% 60% at 70% 110%, rgb(196 84 190 / 0.06), transparent);
+  }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  /* Slides up on phones, grows a little on computers, and leaves the same way. */
+  .sheet { transition: translate 0.35s var(--ease-calm), scale 0.35s var(--ease-calm), opacity 0.25s; }
+  .sheet::backdrop { background: rgb(0 0 0 / 0.6); transition: opacity 0.25s; }
+  .sheet[data-closing] { translate: 0 100%; }
+  .sheet[data-closing]::backdrop { opacity: 0; }
+  @starting-style { .sheet[open] { translate: 0 100%; } .sheet[open]::backdrop { opacity: 0; } }
+  @media (width >= 40rem) {
+    .sheet[data-closing] { translate: none; scale: 0.96; opacity: 0; }
+    @starting-style { .sheet[open] { translate: none; scale: 0.96; opacity: 0; } }
+  }
 }

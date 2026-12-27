@@ -82,11 +82,13 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
       const r = await deliver(c, target, { event: 'test', kind: '', title: '', artist: '', requestedBy: [], note: '', at: new Date(now()).toISOString(), mbid: null });
       return r.ok ? null : r.problem;
     },
-    /** Saves the message for each service that wants it. `flush` sends them. */
-    add(event: Event, r: MusicRequest) {
+    /** Saves the message for each service that wants it. `flush` sends them, after `waitMs`. */
+    add(event: Event, r: MusicRequest, waitMs = 0) {
       const m: Message = { event, kind: r.kind, title: r.title, artist: r.artist, requestedBy: r.requestedBy.map((p) => p.name), note: event === 'declined' || event === 'problem' ? r.note : '', at: new Date(now()).toISOString(), mbid: r.mbid };
-      for (const c of CHANNELS) if (read(c)?.events.includes(event)) db.prepare('INSERT INTO outbox(channel,message) VALUES(?,?)').run(c, JSON.stringify(m));
+      for (const c of CHANNELS) if (read(c)?.events.includes(event)) db.prepare('INSERT INTO outbox(channel,message,next_try_at) VALUES(?,?,?)').run(c, JSON.stringify({ ...m, requestId: r.id }), waitMs ? now() + waitMs : 0);
     },
+    /** Drops messages about a request that was undone. */
+    forget(requestId: number) { db.prepare("DELETE FROM outbox WHERE json_extract(message,'$.requestId')=?").run(requestId); },
     /** One message for a whole playlist, instead of one for each album. */
     addImport(count: number, requestedBy: string) {
       const m: Message = { event: 'pending', kind: 'import', title: `${count} albums from a playlist`, artist: '', requestedBy: [requestedBy], note: '', at: new Date(now()).toISOString(), mbid: null };
@@ -97,11 +99,13 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
         for (const row of db.prepare('SELECT * FROM outbox WHERE next_try_at<=? ORDER BY id LIMIT 20').all(now())) {
           const c = row.channel as Channel;
           const saved = read(c);
+          // Only Encorr needs to know which request it is about.
+          const { requestId: _, ...message } = JSON.parse(row.message as string) as Message & { requestId?: number };
           // One address that cannot be read must not hold up the others.
           let url = '';
           try { if (saved) url = urlOf(c, saved); } catch { /* said below */ }
           const r = saved && !url ? { ok: false, retry: false, problem: 'Its saved address cannot be read. Enter it again in Settings.' }
-            : saved ? await deliver(c, url, JSON.parse(row.message as string)) : { ok: true, retry: false, problem: '' };
+            : saved ? await deliver(c, url, message) : { ok: true, retry: false, problem: '' };
           const tries = (row.tries as number) + 1;
           if (r.ok || !r.retry || tries >= MAX_TRIES) {
             if (!r.ok) console.error(`A ${c} notification was dropped. ${r.problem}`);

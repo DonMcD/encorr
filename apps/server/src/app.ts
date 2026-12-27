@@ -68,6 +68,8 @@ export interface AppOptions extends AuthOptions {
   /** Folder with the built web app. */
   webDir?: string;
   fetch?: typeof fetch;
+  /** How long a new request can be undone before it is sent. */
+  undoMs?: number;
   /** Lets tests add routes before the server is ready. */
   extend?: (app: FastifyInstance) => void;
 }

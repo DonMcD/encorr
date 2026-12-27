@@ -10,7 +10,7 @@ export interface MusicRequest {
   title: string; artist: string; image: string; monitor: Monitor; options: Overrides; note: string; searched: boolean;
   attempts: number; nextTryAt: number; sentAt: number | null; createdAt: number; updatedAt: number; requestedBy: { id: number; name: string }[];
 }
-export interface NewRequest { kind: Kind; deezerId: number; title: string; artist: string; image: string; monitor: Monitor; options: Overrides; approved: boolean }
+export interface NewRequest { kind: Kind; deezerId: number; title: string; artist: string; image: string; monitor: Monitor; options: Overrides; approved: boolean; /** How long to wait before sending it, so it can be undone. */ holdMs?: number }
 
 /** One thing a person asked for, whatever became of it. */
 export interface Taste { kind: Kind; deezerId: number; artist: string; at: number }
@@ -59,9 +59,9 @@ export function createRequests(db: Db, now: () => number = Date.now) {
           if (r.approved && existing.status === 'pending') db.prepare("UPDATE request SET status='approved', updated_at=? WHERE id=?").run(t, existing.id);
           return { request: store.get(existing.id)!, joined: true };
         }
-        const { id } = db.prepare(`INSERT INTO request(kind,status,deezer_id,title,artist,image,monitor,options,created_at,updated_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id`)
-          .get(r.kind, r.approved ? 'approved' : 'pending', r.deezerId, r.title, r.artist, r.image, r.monitor, JSON.stringify(r.options), t, t)!;
+        const { id } = db.prepare(`INSERT INTO request(kind,status,deezer_id,title,artist,image,monitor,options,created_at,updated_at,next_try_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id`)
+          .get(r.kind, r.approved ? 'approved' : 'pending', r.deezerId, r.title, r.artist, r.image, r.monitor, JSON.stringify(r.options), t, t, r.holdMs ? t + r.holdMs : 0)!;
         join.run(id as number, userId, t);
         return { request: store.get(id as number)!, joined: false };
       });
@@ -95,6 +95,14 @@ export function createRequests(db: Db, now: () => number = Date.now) {
         db.prepare('DELETE FROM request_user WHERE request_id=? AND user_id=?').run(id, userId);
         db.prepare('DELETE FROM request WHERE id=? AND NOT EXISTS(SELECT 1 FROM request_user WHERE request_id=request.id)').run(id);
       });
+    },
+    /** Withdraws a request that cannot be on its way yet. Returns false when it may be. */
+    undo(id: number, userId: number): boolean {
+      const r = store.get(id);
+      // A request that is being sent right now is always due.
+      if (!r || !(r.status === 'pending' || (r.status === 'approved' && r.nextTryAt > now()))) return false;
+      store.withdraw(id, userId);
+      return true;
     },
     remove: (id: number) => { db.prepare('DELETE FROM request WHERE id=?').run(id); },
   };
