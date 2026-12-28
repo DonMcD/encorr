@@ -9,7 +9,7 @@
 
 Find an album, press **Request**, and [Lidarr](https://lidarr.audio) does the rest.
 
-**[encorr.app](https://encorr.app)** · [Install](https://encorr.app/install/) · [Unraid](https://encorr.app/install/unraid/) · [Guides](https://encorr.app/guides/) · [FAQ](https://encorr.app/faq/) · [Docker Hub](https://hub.docker.com/r/smokingquack/encorr) · [Ko-fi](https://ko-fi.com/smokingquack)
+**[encorr.app](https://encorr.app)** · [Install](https://encorr.app/install/) · [Unraid](https://encorr.app/install/unraid/) · [Umbrel](https://encorr.app/install/umbrel/) · [Guides](https://encorr.app/guides/) · [FAQ](https://encorr.app/faq/) · [Docker Hub](https://hub.docker.com/r/smokingquack/encorr) · [Ko-fi](https://ko-fi.com/smokingquack)
 
 <img src="docs/images/discover.jpg" alt="The Discover page, with recent requests and suggested albums" width="75%">&nbsp;&nbsp;<img src="docs/images/phone.jpg" alt="The same page on a phone" width="21.5%">
 
@@ -33,7 +33,7 @@ Lidarr finds and organises music, but it isn't made for sharing with other peopl
 
 Step-by-step guides are on **[encorr.app](https://encorr.app/guides/)**:
 
-- [Install with Docker](https://encorr.app/install/) or [on Unraid](https://encorr.app/install/unraid/)
+- [Install with Docker](https://encorr.app/install/), [on Unraid](https://encorr.app/install/unraid/) or [on Umbrel](https://encorr.app/install/umbrel/)
 - [Connect Lidarr](https://encorr.app/guides/connect-lidarr/)
 - [Invite people](https://encorr.app/guides/invite-people/) and [set groups and limits](https://encorr.app/guides/groups-and-limits/)
 - [Request music](https://encorr.app/guides/request-music/) and [manage requests](https://encorr.app/guides/manage-requests/)
@@ -51,7 +51,7 @@ You need:
 1. **Docker** on the computer or server that will run Encorr. If you don't have it, install [Docker Desktop](https://docs.docker.com/get-started/get-docker/) on Windows or Mac, or [Docker Engine](https://docs.docker.com/engine/install/) on Linux.
 2. **Lidarr**, already set up and able to download music.
 
-Using Unraid? Follow the [Unraid guide](docs/unraid.md) instead of the steps below.
+Using Unraid or Umbrel? Follow the [Unraid guide](docs/unraid.md) or the [Umbrel guide](https://encorr.app/install/umbrel/) instead of the steps below.
 
 ## Install
 
