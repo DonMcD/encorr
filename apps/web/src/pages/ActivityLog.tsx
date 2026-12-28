@@ -48,17 +48,17 @@ export function ActivityLog() {
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   return (
     <section className="panel">
-      <h2 className="text-lg font-semibold">Activity</h2>
-      <p className="mb-2 text-sm text-gray-400">Kept for 180 days.</p>
+      <h2 className="sr-only">Activity</h2>
       <ul className="divide-y divide-gray-700">
         {q.data.pages.flatMap((p) => p.activity).map((a) => (
-          <li key={a.id} className="py-3">
+          <li key={a.id} className="py-3 first:pt-0">
             <p className="wrap-anywhere"><span className="font-medium">{a.name ?? 'Someone'}</span> {sentence(a)}</p>
             <p className="text-sm text-gray-400 wrap-anywhere">{when.format(a.at)} · {a.ip}</p>
           </li>
         ))}
       </ul>
       {q.hasNextPage && <button type="button" className="button-quiet mt-4 w-full" onClick={() => q.fetchNextPage()} disabled={q.isFetchingNextPage}>Show more</button>}
+      <p className="mt-4 text-sm text-gray-400">Kept for 180 days.</p>
     </section>
   );
 }

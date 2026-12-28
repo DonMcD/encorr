@@ -65,10 +65,10 @@ function LidarrForm({ state }: { state: LidarrState }) {
             options={[['none', 'Do not add automatically'], ['new', 'Add new releases'], ['all', 'Add everything Lidarr finds later']]} hint="For album requests. Requesting a whole artist always adds new releases." />
           {options.tags.length > 0 && (
             <fieldset><legend className="text-sm font-medium">Tags for new artists</legend>
-              <div className="flex flex-wrap gap-x-6">{options.tags.map((t) => <Check key={t.id} label={t.label} checked={d.tagIds.includes(t.id)} onChange={(on) => change({ tagIds: on ? [...d.tagIds, t.id] : d.tagIds.filter((x) => x !== t.id) })} />)}</div>
+              <div className="divide-y divide-gray-700">{options.tags.map((t) => <Check key={t.id} label={t.label} checked={d.tagIds.includes(t.id)} onChange={(on) => change({ tagIds: on ? [...d.tagIds, t.id] : d.tagIds.filter((x) => x !== t.id) })} />)}</div>
             </fieldset>
           )}
-          <div>
+          <div className="divide-y divide-gray-700">
             <Check label="Search for the music straight away" checked={d.searchOnAdd} onChange={(searchOnAdd) => change({ searchOnAdd })} />
             <Check label="Tag artists with who asked for them" hint="Creates tags such as “encorr-sam” in Lidarr." checked={d.tagRequester} onChange={(tagRequester) => change({ tagRequester })} />
           </div>

@@ -21,7 +21,7 @@ export function Field({ label, hint, ...input }: { label: string; hint?: string 
 
 export function Problem({ error }: { error: Error | null }) {
   if (!error) return null;
-  return <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-500/50 bg-red-950/50 p-3 text-red-100"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error.message}</p>;
+  return <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-500/15 p-3 text-left text-red-100"><CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />{error.message}</p>;
 }
 
 export function Select({ label, hint, value, onChange, options }: { label: string; hint?: string | undefined; value: string | number; onChange: (value: string) => void; options: readonly (readonly [string | number, string])[] }) {
@@ -41,10 +41,23 @@ export function Select({ label, hint, value, onChange, options }: { label: strin
 
 export function Check({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-brand" />
-      <span><span className="font-medium">{label}</span>{hint && <span className="block text-sm text-gray-400">{hint}</span>}</span>
+    <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2">
+      <span className="min-w-0"><span className="wrap-anywhere">{label}</span>{hint && <span className="block text-sm text-gray-400">{hint}</span>}</span>
+      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="switch" />
     </label>
+  );
+}
+
+/** Something that can be connected. Folded, so a page of them stays short. */
+export function Service({ title, on, intro, open = false, children }: { title: string; on: boolean; intro: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details open={open} className="rounded-2xl bg-gray-800">
+      <summary className="flex min-h-18 items-center gap-4 rounded-2xl px-5 py-3 transition-colors hover:bg-white/5">
+        <span className="min-w-0 flex-1"><h2 className="font-semibold">{title}</h2><span className="block text-sm text-gray-400">{intro}</span></span>
+        <span className={`flex shrink-0 items-center gap-2 text-sm ${on ? 'text-gray-100' : 'text-gray-400'}`}>{on && <span aria-hidden className="size-2 rounded-full bg-green-400" />}{on ? 'On' : 'Off'}</span>
+      </summary>
+      <div className="px-5 pt-2 pb-5">{children}</div>
+    </details>
   );
 }
 

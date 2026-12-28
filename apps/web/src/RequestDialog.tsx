@@ -36,8 +36,8 @@ function RequestForm({ item, user, close, onSent }: { item: Wanted; user: User; 
         </fieldset>
       )}
       {choose && options.data && (
-        <details className="rounded-xl bg-white/5 px-4" open={item.kind === 'album'}>
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">Change Lidarr options</summary>
+        <details className="fold" open={item.kind === 'album'}>
+          <summary>Change Lidarr options</summary>
           <div className="space-y-4 pb-4">
             <p className="text-sm text-gray-300">These apply to artists that are new to Lidarr. Existing artists keep their own.</p>
             <LidarrFields options={options.data} value={changed} onChange={setChanged} />

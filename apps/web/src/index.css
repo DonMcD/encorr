@@ -30,12 +30,29 @@
   h1 { @apply tracking-tight; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
   button { cursor: pointer; }
-  summary::after { content: '▾' / ''; margin-left: auto; @apply text-xl leading-none text-gray-300; }
-  details[open] > summary::after { rotate: 180deg; }
-  @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } }
+  summary { list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  /* A chevron that points right, and down when open. */
+  summary::after { content: '' / ''; @apply mr-1 ml-auto size-2 shrink-0 border-t-2 border-r-2 border-gray-400 transition-[rotate] duration-200; rotate: 45deg; }
+  details[open] > summary::after { rotate: 135deg; }
+  /* Opens smoothly in browsers that can do it. */
+  details { interpolate-size: allow-keywords; }
+  details::details-content { block-size: 0; overflow: clip; transition: block-size 0.3s var(--ease-calm), content-visibility 0.3s allow-discrete; }
+  details[open]::details-content { block-size: auto; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; } ::details-content { transition: none !important; } }
 }
 @layer components {
   .field { @apply min-h-11 w-full rounded-xl border border-gray-600 bg-gray-800 px-3.5 text-base text-gray-100 placeholder:text-gray-400; }
+  select.field { appearance: none; padding-right: 2.5rem; background-position: right 0.9rem center; background-repeat: no-repeat; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23a1a4ae' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E"); }
+  .switch { @apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-gray-600 transition-colors duration-200 checked:bg-brand disabled:opacity-50; }
+  .switch::before { content: ''; @apply absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow-md transition-[translate] duration-200 ease-calm; }
+  .switch:checked::before { translate: 1.25rem; }
+  /* A round tick, for choosing several from a list. */
+  .tick { @apply size-6 shrink-0 cursor-pointer appearance-none rounded-full border-2 border-gray-500 bg-center bg-no-repeat transition-colors duration-150 checked:border-brand checked:bg-brand disabled:cursor-default; }
+  .tick:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%2315161b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 7.5 3 3 6-7'/%3E%3C/svg%3E"); }
+  /* Extra choices inside a form or sheet, folded away. */
+  .fold { @apply rounded-xl bg-white/5 px-4; }
+  .fold > summary { @apply flex min-h-12 items-center gap-2 font-medium; }
   .button { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand px-5 font-semibold text-ink transition duration-200 hover:bg-brand-light active:scale-[0.97] disabled:cursor-default disabled:opacity-60; }
   .button-quiet { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white/10 px-5 font-medium text-gray-100 transition duration-200 hover:bg-white/15 active:scale-[0.97] disabled:opacity-60; }
   .panel { @apply rounded-2xl bg-gray-800 p-5; }

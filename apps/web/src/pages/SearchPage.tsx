@@ -125,7 +125,7 @@ export function SearchPage({ userId }: { userId: number }) {
       )}
       {!q && <Discover />}
       {/* Opening a result is what shows that a search was useful. */}
-      <div ref={found} onKeyDown={onArrow} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) remember(); }} className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{!!r?.genres.length && <section className="mt-6"><h2 className="mb-3 text-xl font-bold">Genres</h2><GenreLinks genres={r.genres} /></section>}
+      <div ref={found} onKeyDown={onArrow} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) remember(); }} className={results.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity'}>{!!r?.genres.length && <section className="mt-6"><h2 className="mb-3 text-xl font-bold tracking-tight md:text-2xl">Genres</h2><GenreLinks genres={r.genres} /></section>}
         {sections && order.map((k) => sections[k])}</div>
     </>
   );

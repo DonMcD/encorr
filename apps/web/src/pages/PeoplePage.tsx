@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Plus, UserPlus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ChevronRight, Copy, Plus, UserPlus } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 import { api, can, type GroupDetails, type GroupInfo, type Limit, type LidarrChoice, type PeopleState, type Permission, type Person, type PersonLimit, type RequestOptions, type User } from '../api.ts';
 import { LimitFields, limitText, PermissionChecks, SECTIONS } from '../permissions.tsx';
@@ -84,12 +84,12 @@ function PersonForm({ p, me, state, close }: { p: Person; me: User; state: Peopl
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ path, method: 'PATCH', body: self ? { options: chosen } : { groupId, exceptions, limit, options: chosen } }); }}>
         {!self && <Select label="Group" value={groupId} onChange={(v) => setGroupId(Number(v))} options={state.groups.filter((g) => g.usable || g.id === p.groupId).map((g) => [g.id, g.name])} {...(group.admin ? { hint: 'Admins can do everything.' } : {})} />}
         {!self && !group.admin && <>
-          <details className="rounded-lg border border-gray-600 px-4">
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Permissions{count > 0 && <span className="ml-2 rounded-full bg-brand text-ink px-2 py-0.5 text-xs">{count} changed</span>}</summary>
+          <details className="fold">
+            <summary>Permissions{count > 0 && <span className="ml-2 rounded-full bg-brand text-ink px-2 py-0.5 text-xs">{count} changed</span>}</summary>
             <div className="space-y-4 pb-4">
               <p className="text-sm text-gray-300">What you choose here wins over the group.</p>
               {SECTIONS.map(({ title, items }) => (
-                <fieldset key={title} className="space-y-3"><legend className="mb-2 text-sm font-medium text-brand-light">{title}</legend>
+                <fieldset key={title} className="space-y-3"><legend className="mb-2 text-sm text-gray-400">{title}</legend>
                   {items.map(([permission, label]) => {
                     const from = group.permissions.includes(permission);
                     // Someone who does not have a permission cannot hand it out.
@@ -106,8 +106,8 @@ function PersonForm({ p, me, state, close }: { p: Person; me: User; state: Peopl
           {limit.mode === 'own' && <LimitFields value={limit} onChange={(l) => setLimit({ mode: 'own', ...l })} />}
         </>}
         {options.data && (
-          <details className="rounded-lg border border-gray-600 px-4">
-            <summary className="flex min-h-11 cursor-pointer items-center font-medium">Lidarr defaults</summary>
+          <details className="fold">
+            <summary>Lidarr defaults</summary>
             <div className="space-y-4 pb-4"><LidarrFields inherit={{ label: 'From group', from: group.options }} options={options.data} value={chosen} onChange={setChosen} /></div>
           </details>
         )}
@@ -120,14 +120,14 @@ function PersonForm({ p, me, state, close }: { p: Person; me: User; state: Peopl
             <div className="flex flex-wrap gap-3">
               {!p.disabled && <button type="button" className="button-quiet" onClick={() => reset.mutate()} disabled={reset.isPending}>Password reset link</button>}
               <button type="button" className="button-quiet" onClick={() => change.mutate({ path, method: 'PATCH', body: { disabled: !p.disabled } })} disabled={change.isPending}>{p.disabled ? 'Enable account' : 'Disable account'}</button>
-              {!deleting && <button type="button" className="button-quiet" onClick={() => setDeleting(true)}>Delete account</button>}
+              {!deleting && <button type="button" className="button-quiet text-red-300" onClick={() => setDeleting(true)}>Delete account</button>}
             </div>
           )}
           {deleting && (
-            <div className="space-y-3 rounded-lg border border-red-500/50 bg-red-950/50 p-4">
+            <div ref={intoView} className="scroll-mb-5 space-y-3 rounded-xl bg-red-500/15 p-4">
               <p>Delete {p.name}’s account? Their waiting requests go too. This cannot be undone.</p>
               <div className="flex flex-wrap gap-3">
-                <button type="button" className="button bg-red-700 hover:bg-red-600" onClick={() => remove.mutate({ path, method: 'DELETE' })} disabled={remove.isPending}>Yes, delete it</button>
+                <button type="button" className="button bg-red-700 text-white hover:bg-red-600" onClick={() => remove.mutate({ path, method: 'DELETE' })} disabled={remove.isPending}>Yes, delete it</button>
                 <button type="button" className="button-quiet" onClick={() => setDeleting(false)}>Keep it</button>
               </div>
             </div>
@@ -149,13 +149,13 @@ function GroupForm({ g, close }: { g: GroupInfo | null; close: () => void }) {
     <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); save.mutate(g ? { path: `/groups/${g.id}`, method: 'PUT', body: value } : { path: '/groups', method: 'POST', body: value }); }}>
       <Field label="Name" value={value.name} onChange={(e) => change({ name: e.target.value })} maxLength={40} autoComplete="off" required />
       <PermissionChecks value={value.permissions} onChange={(permissions) => change({ permissions })} />
-      <fieldset><legend className="text-sm font-medium text-brand-light">Limit</legend>
+      <fieldset><legend className="mb-1 text-sm text-gray-400">Limit</legend>
         <Check label="Limit the number of requests" checked={!!value.limit} onChange={(on) => change({ limit: on ? START : null })} />
         {value.limit && <LimitFields value={value.limit} onChange={(limit) => change({ limit })} />}
       </fieldset>
       {options.data && (
-        <details className="rounded-lg border border-gray-600 px-4">
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">Lidarr defaults</summary>
+        <details className="fold">
+          <summary>Lidarr defaults</summary>
           <div className="space-y-4 pb-4"><LidarrFields inherit={{ label: 'Same as everyone' }} options={options.data} value={value.options} onChange={(o) => change({ options: o })} /></div>
         </details>
       )}
@@ -166,6 +166,21 @@ function GroupForm({ g, close }: { g: GroupInfo | null; close: () => void }) {
   );
 }
 
+/** So a question that opens below the fold is seen. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
+
+const LIST = 'divide-y divide-gray-700 overflow-hidden rounded-2xl bg-gray-800';
+/** One row of a list. The whole row opens it, when this person may. */
+function Item({ onOpen, initial, children }: { onOpen: (() => void) | undefined; initial?: string; children: ReactNode }) {
+  const inside = <>
+    {initial && <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 font-semibold text-gray-300">{[...initial.trim()][0]?.toUpperCase()}</span>}
+    <span className="min-w-0 flex-1">{children}</span>
+    {onOpen && <ChevronRight size={20} className="shrink-0 text-gray-500" aria-hidden />}
+  </>;
+  const row = 'flex w-full items-center gap-4 px-5 py-3.5 text-left';
+  return <li>{onOpen ? <button type="button" onClick={onOpen} className={`${row} -outline-offset-2 transition-colors hover:bg-white/5`}>{inside}</button> : <div className={row}>{inside}</div>}</li>;
+}
+
 function GroupList({ state, me }: { state: PeopleState; me: User }) {
   const [open, setOpen] = useState<number | 'new' | null>(null);
   const change = useChange();
@@ -173,19 +188,14 @@ function GroupList({ state, me }: { state: PeopleState; me: User }) {
   const total = SECTIONS.flatMap((s) => s.items).length;
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-md text-gray-300">A group decides what its people can do. You can still change single permissions for one person.</p>
-        {me.admin && <button type="button" className="button" onClick={() => setOpen('new')}><Plus size={18} aria-hidden />Add a group</button>}
-      </div>
-      <ul className="space-y-3">
+      {me.admin && <InCorner><button type="button" className="button animate-appear" onClick={() => setOpen('new')}><Plus size={18} aria-hidden />Add a group</button></InCorner>}
+      <p className="text-gray-300">A group decides what its people can do. You can still change single permissions for one person.</p>
+      <ul className={LIST}>
         {state.groups.map((g) => (
-          <li key={g.id} className="panel flex items-center gap-4 p-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold wrap-anywhere">{g.name}</p>
-              <p className="text-sm text-gray-400">{g.people} {g.people === 1 ? 'person' : 'people'} · {g.admin ? 'can do everything' : `${g.permissions.length} of ${total} permissions · ${limitText(g.limit)}`}</p>
-            </div>
-            {me.admin && !g.admin && <button type="button" className="button-quiet shrink-0" onClick={() => setOpen(g.id)} aria-label={`Edit ${g.name}`}>Edit</button>}
-          </li>
+          <Item key={g.id} onOpen={me.admin && !g.admin ? () => setOpen(g.id) : undefined}>
+            <span className="block font-medium wrap-anywhere">{g.name}</span>
+            <span className="block text-sm text-gray-400">{g.people} {g.people === 1 ? 'person' : 'people'} · {g.admin ? 'can do everything' : `${g.permissions.length} of ${total} permissions · ${limitText(g.limit)}`}</span>
+          </Item>
         ))}
       </ul>
       {me.admin && <div className="panel space-y-3"><Select label="Group for new people" hint="For people who join with Plex or single sign-on without an invite. It is also the first choice for invites." value={state.defaultGroup} onChange={(v) => change.mutate({ path: '/settings/default-group', method: 'PUT', body: { id: Number(v) } })} options={state.groups.filter((g) => !g.admin).map((g) => [g.id, g.name])} /><Problem error={change.error} /></div>}
@@ -206,19 +216,13 @@ function PeopleList({ state, me, setOpen }: { state: PeopleState; me: User; setO
   return (
     <>
       {manage && (
-        <ul className="space-y-3">
+        <ul className={LIST}>
           {state.people.map((p) => (
-            <li key={p.id} className="panel flex items-center gap-4 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold wrap-anywhere">{p.name}{p.id === me.id && ' (you)'}
-                  <span className="ml-2 inline-block rounded-full bg-gray-700 px-2 py-0.5 text-xs font-medium">{p.group}</span>
-                  {p.disabled && <span className="ml-2 inline-block rounded-full bg-red-800 px-2 py-0.5 text-xs font-medium">Disabled</span>}
-                </p>
-                <p className="text-sm text-gray-300 wrap-anywhere">{p.email}</p>
-                <p className="text-sm text-gray-400">{summary(p)}</p>
-              </div>
-              {editable(p) && <button type="button" className="button-quiet shrink-0" onClick={() => setOpen(p.id)} aria-label={`Edit ${p.name}`}>Edit</button>}
-            </li>
+            <Item key={p.id} onOpen={editable(p) ? () => setOpen(p.id) : undefined} initial={p.name}>
+              <span className="block font-medium wrap-anywhere">{p.name}{p.id === me.id && ' (you)'}{p.disabled && <span className="ml-2 inline-block rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-medium text-red-200">Disabled</span>}</span>
+              <span className="block text-sm text-gray-400 wrap-anywhere">{p.group} · {p.email}</span>
+              <span className="block text-sm text-gray-400">{summary(p)}</span>
+            </Item>
           ))}
         </ul>
       )}

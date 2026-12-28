@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api.ts';
-import { Field, PageState, Problem } from '../ui.tsx';
+import { Field, PageState, Problem, Service } from '../ui.tsx';
 
 export function YouTubeSettings() {
   const client = useQueryClient();
@@ -14,9 +14,7 @@ export function YouTubeSettings() {
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} />;
   const { on } = q.data;
   return (
-    <form className="panel space-y-4" onSubmit={(e) => { e.preventDefault(); run.mutate('PUT'); }}>
-      <div><h2 className="text-lg font-semibold">YouTube playlists <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-medium ${on ? 'bg-green-700' : 'bg-gray-700'}`}>{on ? 'On' : 'Off'}</span></h2>
-        <p className="text-sm text-gray-400">Lets people import public and unlisted playlists. It needs a free key from Google.</p></div>
+    <Service title="YouTube playlists" on={on} intro="Lets people import public and unlisted playlists. It needs a free key from Google." open><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run.mutate('PUT'); }}>
       <ol className="list-decimal space-y-1 pl-5 text-gray-300">
         <li>Open the <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer" className="underline underline-offset-4">YouTube Data API</a> page, create a project if asked, and press Enable.</li>
         <li>Open Credentials, then Create credentials → API key.</li>
@@ -29,6 +27,6 @@ export function YouTubeSettings() {
         <button type="submit" className="button" disabled={run.isPending}>Save</button>
         {on && <button type="button" className="button-quiet" disabled={run.isPending} onClick={() => run.mutate('DELETE')}>Turn off</button>}
       </div>
-    </form>
+    </form></Service>
   );
 }

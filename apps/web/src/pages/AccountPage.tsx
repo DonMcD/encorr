@@ -86,18 +86,18 @@ export function AccountPage({ user }: { user: User }) {
   };
 
   return (
-    <div className="max-w-2xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div className="max-w-3xl space-y-6 pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0"><h1 className="text-2xl font-bold wrap-anywhere">{user.name}</h1><p className="text-gray-400 wrap-anywhere">{user.email} · {user.group}</p></div>
+        <div className="min-w-0"><h1 className="text-4xl font-bold wrap-anywhere">{user.name}</h1><p className="mt-1 text-gray-400 wrap-anywhere">{user.email} · {user.group}</p></div>
         <button type="button" className="button-quiet" onClick={() => signOut.mutate()} disabled={signOut.isPending}><LogOut size={18} aria-hidden />Sign out</button>
       </header>
       <Problem error={signOut.error} />
       <FollowedArtists />
       {!!connections.data?.connections.length && <ConnectedAccounts data={connections.data} />}
-      {connections.data?.hasPassword === false ? <section className="panel"><h2 className="text-lg font-semibold">Password</h2><p className="text-gray-300">You sign in with a connected account, so you have no password here. Ask an admin for a password reset link if you want one.</p></section> : <section className="panel">
-        <h2 className="text-lg font-semibold">Change password</h2>
-        <p className="mb-4 text-sm text-gray-400">This signs you out on every other device.</p>
-        <form onSubmit={submit} className="space-y-4">
+      {connections.data?.hasPassword === false ? <section className="panel"><h2 className="text-lg font-semibold">Password</h2><p className="text-gray-300">You sign in with a connected account, so you have no password here. Ask an admin for a password reset link if you want one.</p></section> : <details className="rounded-2xl bg-gray-800">
+        <summary className="flex min-h-16 items-center rounded-2xl px-5 transition-colors hover:bg-white/5"><h2 className="text-lg font-semibold">Change password</h2></summary>
+        <form onSubmit={submit} className="space-y-4 px-5 pt-1 pb-5">
+          <p className="text-sm text-gray-400">This signs you out on every other device.</p>
           <input type="hidden" autoComplete="username" value={user.email} readOnly />
           <Field label="Current password" name="current" type="password" autoComplete="current-password" required />
           <Field label="New password" hint="At least 10 characters." name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required />
@@ -105,7 +105,7 @@ export function AccountPage({ user }: { user: User }) {
           {change.isSuccess && <p role="status" className="text-green-300">Password changed.</p>}
           <button type="submit" className="button" disabled={change.isPending}>Change password</button>
         </form>
-      </section>}
+      </details>}
       <section className="panel">
         <h2 className="mb-2 text-lg font-semibold">Signed-in devices</h2>
         <Problem error={devices.error ?? end.error} />
@@ -113,7 +113,7 @@ export function AccountPage({ user }: { user: User }) {
           {devices.data?.sessions.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-4 py-3">
               <div className="min-w-0">
-                <p className="font-medium">{deviceName(d.userAgent)}{d.current && <span className="ml-2 rounded-full bg-brand text-ink px-2 py-0.5 text-xs">This device</span>}</p>
+                <p className="font-medium">{deviceName(d.userAgent)}{d.current && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-xs text-brand-light">This device</span>}</p>
                 <p className="text-sm text-gray-400 wrap-anywhere">{d.ip} · last used {when.format(d.lastSeenAt)}</p>
               </div>
               {!d.current && <button type="button" className="button-quiet shrink-0" onClick={() => end.mutate(d.id)} disabled={end.isPending} aria-label={`Sign out ${deviceName(d.userAgent)}`}>Sign out</button>}

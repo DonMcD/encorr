@@ -5,6 +5,19 @@ import { api, type Provider } from '../api.ts';
 import { Logo } from '../App.tsx';
 import { Field, Problem, useTitle } from '../ui.tsx';
 
+/** The plain page people see before they are in. */
+export function Entrance({ title, intro, alert, children }: { title: string; intro: string; alert?: boolean; children: ReactNode }) {
+  return (
+    <main className="grid min-h-dvh place-items-center px-6 py-10">
+      <div aria-hidden className="aura pointer-events-none fixed inset-0 -z-10" />
+      <div className="w-full max-w-sm animate-appear">
+        <div className="mb-8 flex flex-col items-center text-center"><Logo /><h1 className="mt-8 text-3xl font-bold text-balance">{title}</h1><p {...(alert ? { role: 'alert' } : {})} className="mt-2 text-balance text-gray-300">{intro}</p></div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
 export function EntryForm({ title, intro, path, action, next, wait, others, children }: { title: string; intro: string; path: string; action: string; next?: string; wait?: boolean; others?: ReactNode; children: ReactNode }) {
   useTitle(title);
   const client = useQueryClient();
@@ -23,16 +36,14 @@ export function EntryForm({ title, intro, path, action, next, wait, others, chil
     send.mutate(Object.fromEntries(new FormData(e.currentTarget)));
   };
   return (
-    <main className="grid min-h-dvh place-items-center bg-linear-to-b from-brand-deep/60 to-gray-900 p-4">
-      <form onSubmit={submit} className="w-full max-w-md space-y-5 rounded-2xl border border-gray-700 bg-gray-800/70 p-6 sm:p-8">
-        <Logo />
-        <div><h1 className="text-2xl font-bold">{title}</h1><p className="mt-1 text-gray-300">{intro}</p></div>
+    <Entrance title={title} intro={intro}>
+      <form onSubmit={submit} className="space-y-5">
         {children}
         <Problem error={send.error} />
         <button type="submit" className="button w-full" disabled={send.isPending || send.isSuccess}>{send.isPending ? 'One moment…' : action}</button>
         {others}
       </form>
-    </main>
+    </Entrance>
   );
 }
 

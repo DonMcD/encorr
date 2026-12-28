@@ -107,7 +107,7 @@ export function ArtistPage({ user }: { user: User }) {
       {GROUPS.map(([type, title]) => {
         const albums = a.albums.filter((x) => x.type === type);
         return albums.length > 0 && (
-          <section key={type} className="mt-10"><h2 className="mb-4 text-xl font-bold">{title}</h2>
+          <section key={type} className="mt-10"><h2 className="mb-4 text-xl font-bold tracking-tight md:text-2xl">{title}</h2>
             <ul className={GRID}>{albums.map((x) => <MusicCard key={x.id} to={`/album/${x.id}`} title={x.title} detail={x.year > '0000' ? x.year : ''} image={x.image} status={x.status} />)}</ul>
           </section>
         );

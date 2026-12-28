@@ -56,7 +56,7 @@ function ForYou() {
   if (q.isError) return null;
   if (!q.data) return <Row title="Albums for you" note="Finding music you might like…"><Waiting /></Row>;
   const s = q.data.suggestions;
-  if (!s) return <section className="mt-8"><h2 className="text-xl font-bold">For you</h2><p className="mt-1 text-gray-300">Request something you love, and music like it will appear here.</p></section>;
+  if (!s) return <section className="mt-8"><h2 className="text-xl font-bold tracking-tight md:text-2xl">For you</h2><p className="mt-1 text-gray-300">Request something you love, and music like it will appear here.</p></section>;
   return (
     <>
       {s.albums.length > 0 && <Row title="Albums for you" note={`Because you requested ${list(s.basedOn)}`}>{s.albums.map((a) => <MusicCard key={a.id} to={`/album/${a.id}`} title={a.title} detail={a.artist} image={a.image} status={a.status} />)}</Row>}
@@ -108,10 +108,10 @@ export function GenrePage() {
   if (!q.data) return <PageState error={q.error} retry={() => q.refetch()} {...(/^\d+$/.test(id) ? {} : { loading: 'Finding music in this genre… The first time can take up to 20 seconds.' })} />;
   return (
     <>
-      <Link to="/" className="mt-[max(0.75rem,env(safe-area-inset-top))] -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-gray-300 hover:text-white"><ArrowLeft size={20} aria-hidden />Discover</Link>
-      <h1 className="mt-2 text-3xl font-bold">{q.data.name}</h1>
+      <Link to="/" aria-label="Back to Discover" className="mt-[max(0.75rem,env(safe-area-inset-top))] grid size-11 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/15"><ArrowLeft size={20} aria-hidden /></Link>
+      <h1 className="mt-4 text-4xl font-bold">{q.data.name}</h1>
       {q.data.artists.length > 0 && <Row title="Popular artists">{artistCards(q.data.artists)}</Row>}
-      {q.data.albums.length > 0 && <section className="mt-8"><h2 className="mb-4 text-xl font-bold">Popular albums</h2><ul className={GRID}>{albumCards(q.data.albums)}</ul></section>}
+      {q.data.albums.length > 0 && <section className="mt-8"><h2 className="mb-4 text-xl font-bold tracking-tight md:text-2xl">Popular albums</h2><ul className={GRID}>{albumCards(q.data.albums)}</ul></section>}
       {!q.data.artists.length && !q.data.albums.length && <p className="pt-12 text-center text-gray-300">There is nothing here right now.</p>}
       {q.data.credit && <p className="mt-8 text-sm text-gray-400">Artists chosen from genres on <a href="https://musicbrainz.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">MusicBrainz</a>.</p>}
     </>
