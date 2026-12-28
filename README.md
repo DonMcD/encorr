@@ -9,7 +9,7 @@
 
 Find an album, press **Request**, and [Lidarr](https://lidarr.audio) does the rest.
 
-[Install](#install) · [Unraid](docs/unraid.md) · [Use it away from home](docs/internet.md) · [Backups](docs/backup.md) · [Help](#something-not-working)
+**[encorr.app](https://encorr.app)** · [Install](https://encorr.app/install/) · [Unraid](https://encorr.app/install/unraid/) · [Guides](https://encorr.app/guides/) · [FAQ](https://encorr.app/faq/) · [Docker Hub](https://hub.docker.com/r/smokingquack/encorr)
 
 <img src="docs/images/discover.jpg" alt="The Discover page, with recent requests and suggested albums" width="75%">&nbsp;&nbsp;<img src="docs/images/phone.jpg" alt="The same page on a phone" width="21.5%">
 
@@ -28,6 +28,21 @@ Lidarr finds and organises music, but it isn't made for sharing with other peopl
 - 👥 **Accounts for everyone.** Choose who can request, how much, and who needs approval.
 - 🔑 **Sign in your way,** with a password, Plex or single sign-on.
 - 🔔 **Notifications** through Discord or a webhook.
+
+## Guides
+
+Step-by-step guides are on **[encorr.app](https://encorr.app/guides/)**:
+
+- [Install with Docker](https://encorr.app/install/) or [on Unraid](https://encorr.app/install/unraid/)
+- [Connect Lidarr](https://encorr.app/guides/connect-lidarr/)
+- [Invite people](https://encorr.app/guides/invite-people/) and [set groups and limits](https://encorr.app/guides/groups-and-limits/)
+- [Request music](https://encorr.app/guides/request-music/) and [manage requests](https://encorr.app/guides/manage-requests/)
+- [Sign in with Plex or single sign-on](https://encorr.app/guides/plex-and-single-sign-on/)
+- [Get notifications](https://encorr.app/guides/notifications/)
+- [Open it to the internet](https://encorr.app/guides/open-to-the-internet/)
+- [Back up and upgrade](https://encorr.app/guides/backup-and-upgrade/)
+
+To get started quickly, follow the steps below.
 
 ## Before you start
 
@@ -140,6 +155,8 @@ docker compose up -d
 Your accounts, requests and settings stay. [Backing up and upgrading](docs/backup.md) shows how to keep a copy first.
 
 ## Something not working?
+
+The [FAQ](https://encorr.app/faq/) answers common questions. If you're still stuck, [report a problem](https://github.com/DonMcD/encorr/issues).
 
 | Problem | Try this |
 |---|---|
