@@ -159,7 +159,7 @@ Your accounts, requests and settings stay. [Backing up and upgrading](docs/backu
 
 ## Something not working?
 
-The [FAQ](https://encorr.app/faq/) answers common questions. If you're still stuck, [report a problem](https://github.com/DonMcD/encorr/issues).
+The [FAQ](https://encorr.app/faq/) answers common questions. If you're still stuck, [report a problem](https://github.com/SmokingQuack/encorr/issues).
 
 | Problem | Try this |
 |---|---|

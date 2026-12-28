@@ -6,15 +6,15 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/DonMcD/encorr/issues</Support>
-  <Project>https://github.com/DonMcD/encorr</Project>
+  <Support>https://github.com/SmokingQuack/encorr/issues</Support>
+  <Project>https://github.com/SmokingQuack/encorr</Project>
   <Overview>Find music and request it through Lidarr, in the style of Seer. People search for albums, artists, songs or genres and press Request. Encorr adds the music to Lidarr with the profiles you chose. It has accounts, groups, approvals and limits, and people can sign in with Plex or single sign-on.&#xD;
 &#xD;
 First start: open this container's log and copy the setup code, then open the WebUI to create the admin account.</Overview>
   <Category>MediaApp:Music Downloaders:</Category>
   <Beta>true</Beta>
   <WebUI>http://[IP]:[PORT:5056]/</WebUI>
-  <Icon>https://raw.githubusercontent.com/DonMcD/encorr/main/apps/web/public/icon-512.png</Icon>
+  <Icon>https://raw.githubusercontent.com/SmokingQuack/encorr/main/apps/web/public/icon-512.png</Icon>
   <ExtraParams>--user=99:100 --read-only --cap-drop=ALL --security-opt=no-new-privileges:true</ExtraParams>
   <Requires>Lidarr, and an API key from Lidarr under Settings, General.</Requires>
   <Config Name="Web port" Target="5056" Default="5056" Mode="tcp" Description="The port you open in your browser." Type="Port" Display="always" Required="true" Mask="false"/>
