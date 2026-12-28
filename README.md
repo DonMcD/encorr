@@ -9,7 +9,7 @@
 
 Find an album, press **Request**, and [Lidarr](https://lidarr.audio) does the rest.
 
-**[encorr.app](https://encorr.app)** · [Install](https://encorr.app/install/) · [Unraid](https://encorr.app/install/unraid/) · [Guides](https://encorr.app/guides/) · [FAQ](https://encorr.app/faq/) · [Docker Hub](https://hub.docker.com/r/smokingquack/encorr)
+**[encorr.app](https://encorr.app)** · [Install](https://encorr.app/install/) · [Unraid](https://encorr.app/install/unraid/) · [Guides](https://encorr.app/guides/) · [FAQ](https://encorr.app/faq/) · [Docker Hub](https://hub.docker.com/r/smokingquack/encorr) · [Ko-fi](https://ko-fi.com/smokingquack)
 
 <img src="docs/images/discover.jpg" alt="The Discover page, with recent requests and suggested albums" width="75%">&nbsp;&nbsp;<img src="docs/images/phone.jpg" alt="The same page on a phone" width="21.5%">
 
@@ -197,6 +197,10 @@ npm test && npm run typecheck
 To include the tests that use a real Lidarr, set `LIDARR_TEST_URL` and `LIDARR_TEST_KEY`. Use a throwaway one: the tests add and remove music.
 
 </details>
+
+## Support Encorr
+
+Encorr is free. If you enjoy it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/smokingquack). ☕
 
 ## Licence
 
