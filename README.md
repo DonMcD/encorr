@@ -69,6 +69,9 @@ services:
       - "5056:5056"
     volumes:
       - encorr-config:/config
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
 
 volumes:
   encorr-config:
