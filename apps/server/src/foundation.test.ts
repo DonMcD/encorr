@@ -10,10 +10,10 @@ const dir = () => mkdtempSync(join(tmpdir(), 'encorr-'));
 
 test('settings: blanks use defaults, mistakes stop the start', () => {
   const CONFIG_DIR = dir();
-  expect(loadConfig({ CONFIG_DIR, PORT: '', PUBLIC_URL: '' })).toMatchObject({ port: 5056, host: '127.0.0.1', publicUrl: null });
-  for (const bad of [{ PUBLIC_URL: 'encorr.test' }, { PORT: 'x' }]) {
-    expect(() => loadConfig({ CONFIG_DIR, ...bad }), JSON.stringify(bad)).toThrow();
-  }
+  expect(loadConfig({ CONFIG_DIR, PORT: '' })).toMatchObject({ port: 5056, host: '127.0.0.1' });
+  // Older versions had this setting. Leaving it in must not stop the start.
+  expect(() => loadConfig({ CONFIG_DIR, PUBLIC_URL: 'encorr.test' })).not.toThrow();
+  expect(() => loadConfig({ CONFIG_DIR, PORT: 'x' })).toThrow();
 });
 test('database: upgrades keep data, failed ones change nothing, newer ones are refused', () => {
   const path = join(dir(), 'a.db');

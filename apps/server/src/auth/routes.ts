@@ -1,5 +1,5 @@
 import type {} from '@fastify/cookie';
-import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Oidc } from '../sign-in/oidc.ts';
@@ -23,21 +23,9 @@ declare module 'fastify' {
 export const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
 export const NewPassword = z.string().min(10, 'Use at least 10 characters for the password.').max(200, 'Use at most 200 characters for the password.');
 export const PersonName = z.string().trim().min(1, 'Enter your name.').max(80);
-const Setup = z.object({ code: z.string().max(50), name: PersonName, email: Email, password: NewPassword });
+const Setup = z.object({ name: PersonName, email: Email, password: NewPassword });
 const Login = z.object({ email: z.string().trim().toLowerCase().max(254), password: z.string().max(200) });
 const ChangePassword = z.object({ current: z.string().max(200), password: NewPassword });
-
-/** No letters or digits that are easy to mix up when copying from a log. */
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export function createSetupCode(): string {
-  const chars = Array.from({ length: 12 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
-  return chars.replace(/(.{4})(?=.)/g, '$1-');
-}
-const plainCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-function sameCode(a: string, b: string): boolean {
-  const [x, y] = [Buffer.from(plainCode(a)), Buffer.from(plainCode(b))];
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 
 export const invalid = (reply: FastifyReply, error: z.ZodError) => reply.code(400).send({ error: error.issues[0]?.message ?? 'Check what you entered.' });
 export const slowDown = (reply: FastifyReply, wait: number) => {
@@ -45,10 +33,11 @@ export const slowDown = (reply: FastifyReply, wait: number) => {
   return reply.code(429).header('retry-after', wait).send({ error: `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
 };
 
-export interface AuthOptions { store: Store; secrets: Secrets; publicUrl: URL | null; setupCode: string; plex: Pick<Plex, 'get'>; oidc: Pick<Oidc, 'get'> }
+export interface AuthOptions { store: Store; secrets: Secrets; plex: Pick<Plex, 'get'>; oidc: Pick<Oidc, 'get'> }
 
-export function registerAuth(app: FastifyInstance, { store, secrets, publicUrl, setupCode, plex, oidc }: AuthOptions) {
-  const isSecure = (req: FastifyRequest) => publicUrl?.protocol === 'https:' || req.protocol === 'https';
+export function registerAuth(app: FastifyInstance, { store, secrets, plex, oidc }: AuthOptions) {
+  // Decided for each visit. A browser silently drops a secure cookie on plain HTTP, such as the server's own address at home.
+  const isSecure = (req: FastifyRequest) => req.protocol === 'https';
   // The __Host- prefix makes browsers refuse the cookie unless it is secure and tied to this exact site.
   const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr' : 'encorr');
   const deviceCookie = (req: FastifyRequest) => `${cookieName(req)}-device`;
@@ -72,7 +61,7 @@ export function registerAuth(app: FastifyInstance, { store, secrets, publicUrl, 
   app.decorateRequest('session', null);
   app.addHook('onRequest', async (req, reply) => {
     reply.header('cache-control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !fromThisSite(req, publicUrl)) {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !fromThisSite(req)) {
       return reply.code(403).send({ error: 'This request came from another site.' });
     }
     const token = req.cookies[cookieName(req)];
@@ -96,13 +85,13 @@ export function registerAuth(app: FastifyInstance, { store, secrets, publicUrl, 
 
   app.get('/api/status', { config: { public: true } }, async (req) => ({ setupNeeded: !store.hasUsers(), user: req.session?.user ?? null, plex: !!plex.get(), oidc: oidc.get()?.name ?? null }));
 
+  // The first person to open a new install becomes its admin. After that, this is closed for good.
   app.post('/api/setup', { config: { public: true } }, async (req, reply) => {
     if (store.hasUsers()) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
     const wait = setups.hit('');
     if (wait) return slowDown(reply, wait);
     const body = Setup.safeParse(req.body);
     if (!body.success) return invalid(reply, body.error);
-    if (!sameCode(body.data.code, setupCode)) return reply.code(403).send({ error: 'That setup code is not right. Copy it from the Encorr log.' });
     const { name, email, password } = body.data;
     const user = store.createFirstAdmin({ name, email, passwordHash: await hashPassword(password) });
     if (!user) return reply.code(409).send({ error: 'Encorr is already set up. Sign in instead.' });
@@ -161,10 +150,10 @@ export function registerAuth(app: FastifyInstance, { store, secrets, publicUrl, 
 }
 
 /** Browsers always say where a change came from. Requests that do not say are refused. */
-function fromThisSite(req: FastifyRequest, publicUrl: URL | null): boolean {
+function fromThisSite(req: FastifyRequest): boolean {
   const site = req.headers['sec-fetch-site'];
   if (site !== undefined) return site === 'same-origin';
   const { origin } = req.headers;
   if (!origin || !URL.canParse(origin)) return false;
-  return origin === publicUrl?.origin || new URL(origin).host === req.headers.host;
+  return new URL(origin).host === req.headers.host;
 }

@@ -1,7 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { createApp } from './app.ts';
-import { createSetupCode } from './auth/routes.ts';
 import { createStore } from './auth/store.ts';
 import { loadConfig, type Config } from './config.ts';
 import { openDb } from './db.ts';
@@ -34,13 +33,12 @@ try { config = loadConfig(); } catch (e) {
 }
 const db = openDb(config.dbPath);
 const store = createStore(db);
-const setupCode = createSetupCode();
 const deezer = createDeezer();
 const musicBrainz = createMusicBrainz();
 const secrets = createSecrets(loadKey(config.dir));
 const settings = createLidarrSettings(db, secrets);
 const people = createPeople(db);
-const notifier = createNotifier({ db, secrets, publicUrl: config.publicUrl });
+const notifier = createNotifier({ db, secrets });
 const fresh = createFreshReleases();
 // Shared by the pages that need many calls to Deezer. More than half of the allowance stays free for searches.
 const background = createLimiter(20, 5000, 15_000);
@@ -56,7 +54,7 @@ const checkReleases = createReleaseCheck({ deezer, follows, take: () => backgrou
 const worker = createWorker({ requests, settings, library, deezer, musicBrainz, people, notifier });
 
 const app = await createApp({
-  store, setupCode, secrets, publicUrl: config.publicUrl,
+  store, secrets,
   webDir: fileURLToPath(new URL('../../web/dist', import.meta.url)),
   deezer, settings, requests, library, people, notifier, fresh, genres, suggestions, follows,
   imports: createImports({ deezer, take: () => background(60_000) }), youtube: createYouTube({ db, secrets }),
@@ -72,8 +70,8 @@ people.tidy();
 follows.tidy();
 const timers = [setInterval(() => void genres.load(), 30_000), setInterval(() => void notifier.flush(), 15_000), setInterval(people.tidy, DAY), setInterval(() => void checkReleases(), 60_000), setInterval(follows.tidy, DAY)];
 console.log(`Encorr is running at ${await app.listen({ host: config.host, port: config.port })}`);
-if (config.publicUrl?.protocol !== 'https:') console.log('PUBLIC_URL is not an https address. Use HTTPS before opening Encorr to the internet.');
-if (!store.hasUsers()) console.log(`\n  Setup code: ${setupCode}\n  Open Encorr and enter this code to create the admin account. It changes at every restart.\n`);
+if (process.env.PUBLIC_URL) console.log('Encorr no longer uses PUBLIC_URL, so you can remove it. It works at every address you open it at.');
+if (!store.hasUsers()) console.log('Open Encorr to create the admin account. The first person to do this is the admin, so do it before opening Encorr to the internet.');
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, async () => {

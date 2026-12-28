@@ -20,7 +20,7 @@ const useChange = (done?: () => void) => {
 const useLidarr = (enabled = true) => useQuery({ queryKey: ['request-options'], queryFn: () => api<RequestOptions>('/request-options'), enabled });
 
 /** A link that is only shown now, because Encorr does not keep a copy. */
-function SecretLink({ token, base, lasts }: { token: string; base: string | null; lasts: string }) {
+function SecretLink({ token, lasts }: { token: string; lasts: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -31,9 +31,10 @@ function SecretLink({ token, base, lasts }: { token: string; base: string | null
   return (
     <div className="space-y-3">
       <label className="block text-sm font-medium">Link to send
-        <input ref={input} readOnly className="field mt-1.5" value={`${base ?? location.origin}/join#${token}`} onFocus={(e) => e.target.select()} />
+        <input ref={input} readOnly className="field mt-1.5" value={`${location.origin}/join#${token}`} onFocus={(e) => e.target.select()} />
       </label>
       <p className="text-sm text-gray-300">Copy it now, because it will not be shown again. It works once and lasts {lasts}. Anyone who has it can use it.</p>
+      {location.protocol !== 'https:' && <p className="text-sm text-gray-300">It opens Encorr at {location.host}, the address you are using now. For someone outside your home, open Encorr at its web address first, then make the link there.</p>}
       <button type="button" className="button w-full" onClick={copy}><Copy size={18} aria-hidden />{copied ? 'Copied' : 'Copy link'}</button>
     </div>
   );
@@ -47,7 +48,7 @@ function InviteForm({ state }: { state: PeopleState }) {
     mutationFn: (note: string) => api<{ token: string }>('/invites', { method: 'POST', body: { groupId, note } }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['people'] }),
   });
-  if (send.data) return <SecretLink token={send.data.token} base={state.publicUrl} lasts="7 days" />;
+  if (send.data) return <SecretLink token={send.data.token} lasts="7 days" />;
   if (!groups.length) return <p className="text-gray-300">There is no group you can invite people into. Ask an admin for help.</p>;
   return (
     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send.mutate(String(new FormData(e.currentTarget).get('note'))); }}>
@@ -116,7 +117,7 @@ function PersonForm({ p, me, state, close }: { p: Person; me: User; state: Peopl
       </form>
       {!self && (
         <section aria-label="Account" className="space-y-3 border-t border-gray-700 pt-5">
-          {reset.data ? <SecretLink token={reset.data.token} base={state.publicUrl} lasts="24 hours" /> : (
+          {reset.data ? <SecretLink token={reset.data.token} lasts="24 hours" /> : (
             <div className="flex flex-wrap gap-3">
               {!p.disabled && <button type="button" className="button-quiet" onClick={() => reset.mutate()} disabled={reset.isPending}>Password reset link</button>}
               <button type="button" className="button-quiet" onClick={() => change.mutate({ path, method: 'PATCH', body: { disabled: !p.disabled } })} disabled={change.isPending}>{p.disabled ? 'Enable account' : 'Disable account'}</button>

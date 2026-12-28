@@ -10,7 +10,7 @@ export type Channel = (typeof CHANNELS)[number];
 
 export const DiscordUrl = z.string().trim().max(500).regex(/^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/, 'Paste the webhook address from Discord. It starts with https://discord.com/api/webhooks/.');
 export const WebhookUrl = z.string().trim().max(1000).refine((s) => URL.canParse(s) && /^https?:$/.test(new URL(s).protocol), 'Enter an address that starts with http:// or https://.');
-const Saved = z.object({ url: z.string(), events: z.array(z.enum(EVENTS)) });
+const Saved = z.object({ url: z.string(), events: z.array(z.enum(EVENTS)), site: z.string().optional() });
 
 export interface Message { event: Event | 'test'; kind: string; title: string; artist: string; requestedBy: string[]; note: string; at: string; mbid: string | null }
 
@@ -22,7 +22,7 @@ const TEXT: Record<Message['event'], { title: string; color: number }> = {
 /** Names and titles are written by other people, so nothing in them may act as formatting. */
 const plain = (s: string) => s.slice(0, 200).replace(/[\\*_~`|>#[\]()<@:-]/g, '\\$&');
 
-export function discordBody(m: Message, publicUrl: URL | null) {
+export function discordBody(m: Message, site?: string) {
   const t = TEXT[m.event];
   const about = m.event === 'test' ? 'Notifications will appear here.' : `**${plain(m.title)}**${m.kind === 'album' ? ` by ${plain(m.artist)}` : ''}`;
   return {
@@ -31,7 +31,7 @@ export function discordBody(m: Message, publicUrl: URL | null) {
     allowed_mentions: { parse: [] },
     embeds: [{
       title: t.title, color: t.color, timestamp: m.at, description: [about, m.note && plain(m.note)].filter(Boolean).join('\n'),
-      ...(publicUrl ? { url: new URL('/requests', publicUrl).href } : {}),
+      ...(site ? { url: `${site}/requests` } : {}),
       ...(m.requestedBy.length ? { fields: [{ name: 'Requested by', value: m.requestedBy.slice(0, 10).map(plain).join(', ').slice(0, 1000) }] } : {}),
     }],
   };
@@ -39,19 +39,19 @@ export function discordBody(m: Message, publicUrl: URL | null) {
 
 const MAX_TRIES = 8;
 
-export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | null; fetch?: typeof fetch; now?: () => number }) {
-  const { db, secrets, publicUrl, fetch: call = fetch, now = Date.now } = o;
+export function createNotifier(o: { db: Db; secrets: Secrets; fetch?: typeof fetch; now?: () => number }) {
+  const { db, secrets, fetch: call = fetch, now = Date.now } = o;
   const read = (c: Channel) => {
     const r = db.prepare('SELECT value FROM setting WHERE key=?').get(`notify_${c}`);
     return r ? Saved.parse(JSON.parse(r.value as string)) : null;
   };
   const urlOf = (c: Channel, saved: { url: string }) => secrets.decrypt(saved.url, `notify_${c}`);
 
-  async function deliver(c: Channel, url: string, m: Message): Promise<{ ok: boolean; retry: boolean; problem: string; wait?: number }> {
+  async function deliver(c: Channel, url: string, m: Message, site?: string): Promise<{ ok: boolean; retry: boolean; problem: string; wait?: number }> {
     try {
       const res = await call(url, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/json', 'user-agent': 'Encorr' },
-        body: JSON.stringify(c === 'discord' ? discordBody(m, publicUrl) : { source: 'encorr', ...m }),
+        body: JSON.stringify(c === 'discord' ? discordBody(m, site) : { source: 'encorr', ...m }),
       });
       if (res.ok) return { ok: true, retry: false, problem: '' };
       const wait = Number(res.headers.get('retry-after')) * 1000;
@@ -64,22 +64,22 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
   let running: Promise<void> | null = null;
   const notifier = {
     settings: () => Object.fromEntries(CHANNELS.map((c) => { const s = read(c); return [c, { on: !!s, events: s?.events ?? [...EVENTS] }]; })) as Record<Channel, { on: boolean; events: Event[] }>,
-    /** Leaving `url` out keeps the saved one. Returns false when there is none. */
-    save(c: Channel, url: string | undefined, events: Event[]): boolean {
+    /** Leaving `url` out keeps the saved one. Returns false when there is none. `site` is where messages link to. */
+    save(c: Channel, url: string | undefined, events: Event[], site?: string): boolean {
       const stored = url ? secrets.encrypt(url, `notify_${c}`) : read(c)?.url;
       if (!stored) return false;
-      db.prepare('INSERT INTO setting VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(`notify_${c}`, JSON.stringify({ url: stored, events }));
+      db.prepare('INSERT INTO setting VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(`notify_${c}`, JSON.stringify({ url: stored, events, site }));
       return true;
     },
     turnOff(c: Channel) {
       db.prepare('DELETE FROM setting WHERE key=?').run(`notify_${c}`);
       db.prepare('DELETE FROM outbox WHERE channel=?').run(c);
     },
-    async test(c: Channel, url?: string): Promise<string | null> {
+    async test(c: Channel, url?: string, site?: string): Promise<string | null> {
       const saved = read(c);
       const target = url ?? (saved && urlOf(c, saved));
       if (!target) return 'Enter an address first.';
-      const r = await deliver(c, target, { event: 'test', kind: '', title: '', artist: '', requestedBy: [], note: '', at: new Date(now()).toISOString(), mbid: null });
+      const r = await deliver(c, target, { event: 'test', kind: '', title: '', artist: '', requestedBy: [], note: '', at: new Date(now()).toISOString(), mbid: null }, site);
       return r.ok ? null : r.problem;
     },
     /** Saves the message for each service that wants it. `flush` sends them, after `waitMs`. */
@@ -105,7 +105,7 @@ export function createNotifier(o: { db: Db; secrets: Secrets; publicUrl: URL | n
           let url = '';
           try { if (saved) url = urlOf(c, saved); } catch { /* said below */ }
           const r = saved && !url ? { ok: false, retry: false, problem: 'Its saved address cannot be read. Enter it again under Server → Notifications.' }
-            : saved ? await deliver(c, url, message) : { ok: true, retry: false, problem: '' };
+            : saved ? await deliver(c, url, message, saved.site) : { ok: true, retry: false, problem: '' };
           const tries = (row.tries as number) + 1;
           if (r.ok || !r.retry || tries >= MAX_TRIES) {
             if (!r.ok) console.error(`A ${c} notification was dropped. ${r.problem}`);

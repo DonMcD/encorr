@@ -8,9 +8,10 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/SmokingQuack/encorr/issues</Support>
   <Project>https://github.com/SmokingQuack/encorr</Project>
-  <Overview>Find music and request it through Lidarr, in the style of Seer. People search for albums, artists, songs or genres and press Request. Encorr adds the music to Lidarr with the profiles you chose. It has accounts, groups, approvals and limits, and people can sign in with Plex or single sign-on.&#xD;
-&#xD;
-First start: open this container's log and copy the setup code, then open the WebUI to create the admin account.</Overview>
+  <Overview>Encorr is a companion app for Lidarr that makes it easier to request music for you and your family. It adds user management, a pretty UI, song recommendations and more.
+  Search for albums, artists, songs or genres and press Request. Encorr adds the music to Lidarr with the profiles you chose. You can set up accounts, groups, approvals and limits, and people can sign in with a password, Plex or single sign-on.
+  You need a working Lidarr server.
+  First start: open this container's log and copy the setup code, then open the WebUI to create the admin account.</Overview>
   <Category>MediaApp:Music Downloaders:</Category>
   <Beta>true</Beta>
   <WebUI>http://[IP]:[PORT:5056]/</WebUI>
@@ -19,5 +20,4 @@ First start: open this container's log and copy the setup code, then open the We
   <Requires>Lidarr, and an API key from Lidarr under Settings, General.</Requires>
   <Config Name="Web port" Target="5056" Default="5056" Mode="tcp" Description="The port you open in your browser." Type="Port" Display="always" Required="true" Mask="false"/>
   <Config Name="App data" Target="/config" Default="/mnt/user/appdata/encorr" Mode="rw" Description="Where Encorr keeps its database and the key that unlocks saved secrets. Back up the whole folder and keep the backup private." Type="Path" Display="always" Required="true" Mask="false"/>
-  <Config Name="Public address" Target="PUBLIC_URL" Default="" Mode="" Description="The full address people use, such as https://encorr.example.com. Leave empty if you only use Encorr at home without a reverse proxy." Type="Variable" Display="always" Required="false" Mask="false"/>
 </Container>

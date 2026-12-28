@@ -8,9 +8,6 @@ services:
     ports:
       # This computer only. Put an HTTPS reverse proxy in front before opening it to the internet.
       - "127.0.0.1:5056:5056"
-    environment:
-      # The address people will use, such as https://encorr.example.com
-      PUBLIC_URL: ""
     volumes:
       - encorr-config:/config
     read_only: true

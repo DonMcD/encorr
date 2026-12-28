@@ -98,8 +98,7 @@ export async function createApp(o: AppOptions) {
       },
     },
     referrerPolicy: { policy: 'no-referrer' },
-    // Only promise HTTPS when the site is really served that way.
-    strictTransportSecurity: o.publicUrl?.protocol === 'https:' ? { maxAge: 31_536_000, includeSubDomains: false } : false,
+    strictTransportSecurity: false,
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, _req, reply) => {
     if (error instanceof BusyError) return reply.code(503).header('retry-after', '3').send({ error: 'Music search is busy. Try again in a few seconds.' });
@@ -109,7 +108,11 @@ export async function createApp(o: AppOptions) {
     return reply.code(500).send({ error: 'Something went wrong.' });
   });
 
-  app.addHook('onRequest', async (_req, reply) => { reply.header('x-robots-tag', 'noindex, nofollow'); });
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('x-robots-tag', 'noindex, nofollow');
+    // Only promise HTTPS when this visit really used it.
+    if (req.protocol === 'https') reply.header('strict-transport-security', 'max-age=31536000');
+  });
 
   const { signIn, isSecure } = registerAuth(app, o);
   // Deezer allows the whole server 45 calls in 5 seconds. One person gets about half of that, so nobody can stop the others.
@@ -120,7 +123,7 @@ export async function createApp(o: AppOptions) {
   };
   registerSignIn(app, { ...o, signIn, isSecure });
   registerDiscover(app, { ...o, spend });
-  registerPeople(app, { people: o.people, store: o.store, publicUrl: o.publicUrl, signIn });
+  registerPeople(app, { people: o.people, store: o.store, signIn });
   registerNotifications(app, o);
   registerArtwork(app, o.fetch);
   registerPreviews(app, { deezer: o.deezer, spend, ...(o.fetch ? { fetch: o.fetch } : {}) });
@@ -144,9 +147,10 @@ export async function createApp(o: AppOptions) {
   o.extend?.(app);
 
   const page = o.webDir && existsSync(join(o.webDir, 'index.html')) 
-    // Link previews need a full address, which is different for every install.
-    ? readFileSync(join(o.webDir, 'index.html'), 'utf8').replace('<!--share-image-->', o.publicUrl ? `<meta property="og:image" content="${o.publicUrl.origin}/og-image.png" />` : '')
+    ? readFileSync(join(o.webDir, 'index.html'), 'utf8')
     : null;
+  /** Link previews need a full address. It comes from the visitor, so anything unusual is left out. */
+  const shareImage = (req: FastifyRequest) => (/^[\w.-]+(:\d+)?$/.test(req.headers.host ?? '') ? `<meta property="og:image" content="${req.protocol === 'https' ? 'https' : 'http'}://${req.headers.host}/og-image.png" />` : '');
   if (page) {
     await app.register(async (scope) => {
       // The app's own files hold no private data, and the sign-in page needs them.
@@ -159,7 +163,7 @@ export async function createApp(o: AppOptions) {
   }
   app.setNotFoundHandler((req, reply) => {
     // Page addresses such as /account are handled in the browser.
-    if (page && req.method === 'GET' && !req.url.startsWith('/api/')) return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(page);
+    if (page && req.method === 'GET' && !req.url.startsWith('/api/')) return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(page.replace('<!--share-image-->', shareImage(req)));
     return reply.code(404).send({ error: 'Not found.' });
   });
   return app;

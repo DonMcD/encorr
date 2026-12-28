@@ -42,13 +42,13 @@ export async function testApp(o: Partial<AppOptions> & { lidarrFetch?: typeof fe
   const requests = createRequests(db);
   const library = createLibrary();
   const people = createPeople(db);
-  const notifier = createNotifier({ db, secrets, publicUrl: null, ...(o.notifyFetch ? { fetch: o.notifyFetch } : {}) });
+  const notifier = createNotifier({ db, secrets, ...(o.notifyFetch ? { fetch: o.notifyFetch } : {}) });
   const plex = createPlex(db, o.plexFetch, 1);
   const oidc = createOidc(db, secrets, o.oidcFetch);
   const identities = createIdentities(db);
   const follows = createFollows(db);
   const app = await createApp({
-    store, secrets, setupCode: 'ABCD-EFGH-JKMN', publicUrl: null, undoMs: 0,
+    store, secrets, undoMs: 0,
     deezer: fakeDeezer(), settings, requests, library, people, notifier,
     genres: createGenres({ musicBrainz: { genres: async () => ['shoegaze', 'hip hop', 'jazz', 'jazz fusion', 'free jazz', 'black metal'], artistsTagged: async () => [{ id: 'rh', name: 'Radiohead', votes: 5, topVotes: 5 }] }, deezer: o.deezer ?? fakeDeezer(), fetch: async () => Response.json([{ artist_mbid: 'rh', total_user_count: 9 }]) }),
     suggestions: createSuggestions({ deezer: o.deezer ?? fakeDeezer(), requests, take: async () => {}, albumStatus: (a) => requestState(requests.openStatuses('album').get(a.id)) ?? library.find(a.title, a.artist) }),

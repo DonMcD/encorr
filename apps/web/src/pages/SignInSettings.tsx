@@ -41,7 +41,7 @@ function PlexForm({ state }: { state: SignInState['plex'] }) {
 
 const EMPTY: OidcSettings = { name: '', issuer: '', clientId: '', allowNew: false, groupsClaim: 'groups', groups: [] };
 
-function OidcForm({ state, redirect, people }: { state: OidcSettings | null; redirect: string; people: PeopleState }) {
+function OidcForm({ state, people }: { state: OidcSettings | null; people: PeopleState }) {
   const [s, setS] = useState(state ?? EMPTY);
   const [secret, setSecret] = useState('');
   const save = useSave('oidc');
@@ -49,7 +49,7 @@ function OidcForm({ state, redirect, people }: { state: OidcSettings | null; red
   const fallback = people.groups.find((g) => g.id === people.defaultGroup)?.name;
   return (
     <Service title="Single sign-on" on={!!state} intro="For Authentik, Authelia, Keycloak, Google and other OpenID Connect services."><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ method: 'PUT', body: { settings: s, ...(secret ? { secret } : {}) } }, { onSuccess: () => setSecret('') }); }}>
-      <Field label="Redirect address" hint="Add this to your sign-in service." value={redirect} readOnly onFocus={(e) => e.target.select()} />
+      <Field label="Redirect address" hint="Add this to your sign-in service. If people open Encorr at more than one address, add one for each." value={`${location.origin}/signed-in`} readOnly onFocus={(e) => e.target.select()} />
       <Field label="Name on the button" value={s.name} onChange={(e) => change({ name: e.target.value })} maxLength={40} placeholder="Authentik" autoComplete="off" required />
       <Field label="Issuer address" hint="In Authentik, copy “OpenID Configuration Issuer” from the provider’s page." type="url" value={s.issuer} onChange={(e) => change({ issuer: e.target.value })} placeholder="https://auth.example.com/application/o/encorr/" autoComplete="off" required />
       <Field label="Client ID" value={s.clientId} onChange={(e) => change({ clientId: e.target.value })} autoComplete="off" required />
@@ -86,5 +86,5 @@ export function SignInSettings() {
   const q = useQuery({ queryKey: ['sign-in'], queryFn: () => api<SignInState>('/settings/sign-in') });
   const people = useQuery({ queryKey: ['people'], queryFn: () => api<PeopleState>('/people') });
   if (!q.data || !people.data) return <PageState error={q.error ?? people.error} retry={() => { void q.refetch(); void people.refetch(); }} />;
-  return <><p className="text-gray-300">People can always sign in with an email and password. These add other ways.</p><PlexForm state={q.data.plex} /><OidcForm state={q.data.oidc} redirect={q.data.redirect} people={people.data} /></>;
+  return <><p className="text-gray-300">People can always sign in with an email and password. These add other ways.</p><PlexForm state={q.data.plex} /><OidcForm state={q.data.oidc} people={people.data} /></>;
 }

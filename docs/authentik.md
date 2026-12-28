@@ -5,7 +5,7 @@ You need to be an admin in both Authentik and Encorr.
 ## 1. In Encorr
 Open **Server → Sign-in** at the address people use, and copy the **Redirect address** under Single sign-on. Leave the page open.
 
-If people use a web address such as `https://encorr.example.com`, set `PUBLIC_URL` to it first. Single sign-on only works at that address.
+The redirect address matches the address you have open. If people also open Encorr at another address, such as `http://192.168.1.10:5056` at home, add that one with `/signed-in` on the end in Authentik too. Otherwise Authentik turns them away there. Email and password work at every address.
 
 ## 2. In Authentik
 1. In the Admin interface, open **Applications → Applications** and press **New Application**.

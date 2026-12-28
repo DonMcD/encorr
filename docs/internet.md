@@ -28,7 +28,7 @@ These steps use Docker Compose. On Unraid, use [the steps for Unraid](#cloudflar
 
 ### Start it
 
-1. In the same folder, save this as `compose.yml`, replacing the old one if there is one. Change `encorr.example.com` to the address you want:
+1. In the same folder, save this as `compose.yml`, replacing the old one if there is one.
 
    ```yaml
    services:
@@ -36,8 +36,6 @@ These steps use Docker Compose. On Unraid, use [the steps for Unraid](#cloudflar
        image: smokingquack/encorr:latest
        container_name: encorr
        restart: unless-stopped
-       environment:
-         PUBLIC_URL: https://encorr.example.com
        volumes:
          - encorr-config:/config
        networks: [proxy, default]
@@ -74,12 +72,12 @@ Encorr no longer has a port of its own, so everyone goes through the tunnel, at 
 
 1. Back in the Cloudflare dashboard, open your tunnel under **Networking → Tunnels**. It should show as connected.
 2. Under **Routes**, press **Add route**, then **Published application**.
-3. Enter the subdomain, such as `encorr`, and choose your domain. Together they must match your `PUBLIC_URL`.
+3. Enter the subdomain, such as `encorr`, and choose your domain.
 4. For **Service URL**, enter `http://encorr:5056`. This is the address inside Docker, so `http` is right here.
 5. Press **Add route**. Cloudflare adds the DNS record for you.
 6. Open your domain in the dashboard, then **SSL/TLS → Edge Certificates**, and turn on **Always Use HTTPS**. This covers every address on that domain.
 
-Now open your `https://` address and sign in. If this is a new Encorr, run `docker logs encorr` first to get the setup code.
+Now open your `https://` address and sign in. If this is a new Encorr, create your account right away: the first person to open it becomes the admin.
 
 ### Cloudflare Tunnel on Unraid
 
@@ -91,7 +89,7 @@ Now open your `https://` address and sign in. If this is a new Encorr, run `dock
 
 You need a domain name that points to your server, and ports 80 and 443 open to it. The files are in [docker/proxy](../docker/proxy).
 
-1. Replace `encorr.example.com` with your own address in `compose.yml` and in the file for the proxy you want.
+1. Replace `encorr.example.com` with your own address in the file for the proxy you want.
 2. From the `docker/proxy` folder, start one of them:
 
    | Proxy | Command | Its file | Certificate |
@@ -100,7 +98,7 @@ You need a domain name that points to your server, and ports 80 and 443 open to 
    | Nginx | `docker compose --profile nginx up -d` | `nginx.conf` | Your own, in `certs` |
    | Traefik | `docker compose --profile traefik up -d` | `traefik-encorr.yml`, and your email in `traefik.yml` | Automatic |
 
-3. Run `docker compose logs encorr`, copy the setup code, open your address and create the admin account.
+3. Open your address right away and create your account. The first person to do this becomes the admin.
 
 This starts a new, empty Encorr. To keep an existing one, [back it up and restore it](backup.md) into the new one.
 
@@ -108,10 +106,7 @@ If Lidarr runs in Docker too, connect Encorr to its network, so that Encorr can 
 
 ## If you already have a reverse proxy
 
-Two things matter:
-
-- **Send the original details.** The proxy must pass on `Host`, and set `X-Forwarded-Proto` and `X-Forwarded-For`. Most do this already.
-- **Set `PUBLIC_URL`** to the full `https://` address people use.
+The proxy must pass on `Host`, and set `X-Forwarded-Proto` and `X-Forwarded-For`. Most do this already. `X-Forwarded-Proto` tells Encorr that people use HTTPS, so that it can protect their sign-in.
 
 Encorr needs its own address, such as `encorr.example.com`. It does not work in a folder such as `example.com/encorr`.
 

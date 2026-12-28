@@ -2,7 +2,6 @@ import { describe, expect, test } from 'vitest';
 import { openDb } from '../db.ts';
 import { PASSWORD, sameSite, testApp } from '../testing.ts';
 import { hashPassword, verifyPassword } from './passwords.ts';
-import { createSetupCode } from './routes.ts';
 import { createStore, LastAdminError } from './store.ts';
 import { createThrottle } from './throttle.ts';
 
@@ -32,18 +31,18 @@ describe('throttle', () => {
 });
 
 describe('setup', () => {
-  const body = { code: 'abcd efgh jkmn', name: 'Sam', email: 'Sam@X.io ', password: PASSWORD };
+  const body = { name: 'Sam', email: 'Sam@X.io ', password: PASSWORD };
   const post = (t: Awaited<ReturnType<typeof testApp>>, payload: object, remoteAddress = '10.0.0.1') =>
     t.app.inject({ method: 'POST', url: '/api/setup', payload, headers: sameSite, remoteAddress });
 
-  test('needs the code, then signs in the admin and closes', async () => {
+  test('makes the first person the admin, signs them in and closes', async () => {
     const t = await testApp();
     expect((await t.app.inject('/api/status')).json()).toEqual({ setupNeeded: true, user: null, plex: false, oidc: null });
-    expect((await post(t, { ...body, code: 'WRONG' })).statusCode).toBe(403);
     const ok = await post(t, body);
     expect(ok.json().user).toMatchObject({ email: 'sam@x.io', admin: true });
     expect(ok.cookies[0]).toMatchObject({ httpOnly: true, sameSite: 'Lax' });
-    expect((await post(t, body)).statusCode).toBe(409);
+    expect((await post(t, { ...body, email: 'late@x.io' })).statusCode).toBe(409);
+    expect((await t.login('late@x.io')).statusCode).toBe(401);
     expect((await t.app.inject('/api/status')).json().setupNeeded).toBe(false);
   });
   test('two at once create one admin', async () => {
@@ -51,19 +50,20 @@ describe('setup', () => {
     const codes = (await Promise.all([post(t, body), post(t, { ...body, email: 'other@x.io' })])).map((r) => r.statusCode).sort();
     expect(codes).toEqual([200, 409]);
   });
-  test('guessing the code is limited', async () => {
+  test('another website cannot do it through the browser of someone at home', async () => {
     const t = await testApp();
-    for (let i = 0; i < 60; i++) await post(t, { ...body, code: `X${i}` });
+    for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { origin: 'https://evil.test' }, {}]) expect((await t.app.inject({ method: 'POST', url: '/api/setup', payload: body, headers })).statusCode).toBe(403);
+    expect((await t.app.inject('/api/status')).json().setupNeeded).toBe(true);
+  });
+  test('repeated tries are limited', async () => {
+    const t = await testApp();
+    for (let i = 0; i < 60; i++) await post(t, { ...body, email: 'nope' });
     expect((await post(t, body)).statusCode).toBe(429);
   });
   test('explains what is wrong', async () => {
     const t = await testApp();
     expect((await post(t, { ...body, password: 'short' })).json().error).toContain('10 characters');
     expect((await post(t, { ...body, email: 'nope' })).json().error).toContain('valid email');
-  });
-  test('codes are random and easy to read', () => {
-    expect(createSetupCode()).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
-    expect(createSetupCode()).not.toBe(createSetupCode());
   });
 });
 
@@ -119,12 +119,18 @@ describe('sign-in', () => {
     expect(await seen('8.8.8.8', '6.6.6.6')).toBe('8.8.8.8');
   });
   test('cookies are secure over HTTPS and still work over home HTTP', async () => {
-    const http = await testApp();
-    await http.addUser('a@x.io');
-    expect((await http.login('a@x.io')).cookies[0]).toMatchObject({ name: 'encorr' });
-    const https = await testApp({ publicUrl: new URL('https://encorr.test') });
-    await https.addUser('a@x.io');
-    expect((await https.login('a@x.io')).cookies[0]).toMatchObject({ name: '__Host-encorr', secure: true, httpOnly: true, path: '/' });
+    // One install, opened both ways: through a proxy with HTTPS, and at its own address at home.
+    const t = await testApp();
+    await t.addUser('a@x.io');
+    const home = (await t.login('a@x.io')).cookies[0]!;
+    expect(home.name).toBe('encorr');
+    // A browser drops a secure cookie on plain HTTP without a word, so the person would never be signed in.
+    expect(home.secure).toBeFalsy();
+    const away = (await t.login('a@x.io', PASSWORD, '172.18.0.2', { 'x-forwarded-proto': 'https' })).cookies[0]!;
+    expect(away).toMatchObject({ name: '__Host-encorr', secure: true, httpOnly: true, path: '/' });
+    const user = async (headers: Record<string, string>) => (await t.app.inject({ url: '/api/status', remoteAddress: '172.18.0.2', headers })).json().user;
+    expect(await user({ cookie: `${home.name}=${home.value}` })).toMatchObject({ email: 'a@x.io' });
+    expect(await user({ cookie: `${away.name}=${away.value}`, 'x-forwarded-proto': 'https' })).toMatchObject({ email: 'a@x.io' });
   });
   test('the database never holds a usable token', async () => {
     const t = await testApp();

@@ -19,14 +19,14 @@ function setup() {
     sent.push({ url, body: JSON.parse(init.body as string) });
     return new Response(null, { status: answer.status, headers: answer.headers });
   }) as unknown as typeof fetch;
-  const notifier = createNotifier({ db, secrets: createSecrets(Buffer.alloc(32, 1)), publicUrl: new URL('https://music.example'), fetch: fake, now: () => t });
+  const notifier = createNotifier({ db, secrets: createSecrets(Buffer.alloc(32, 1)), fetch: fake, now: () => t });
   return { db, sent, answer, notifier, waiting: () => db.prepare('SELECT count(*) AS n FROM outbox').get()!.n, pass: (ms: number) => { t += ms; } };
 }
 
 describe('notifications', () => {
   test('go to each service that wants them', async () => {
     const s = setup();
-    s.notifier.save('discord', DISCORD, ['pending']);
+    s.notifier.save('discord', DISCORD, ['pending'], 'https://music.example');
     s.notifier.save('webhook', HOOK, [...EVENTS]);
     s.notifier.add('pending', request);
     s.notifier.add('available', request);
@@ -121,4 +121,18 @@ describe('notifications', () => {
     expect((await go('DELETE', '/discord')).statusCode).toBe(200);
     expect((await go('GET', '')).json().discord.on).toBe(false);
   });
+});
+
+test('Discord messages link to the address the settings were saved at', async () => {
+  const sent: any[] = [];
+  const notifyFetch = (async (_: string, init: RequestInit) => { sent.push(JSON.parse(init.body as string)); return new Response(null, { status: 204 }); }) as unknown as typeof fetch;
+  const t = await testApp({ notifyFetch });
+  await t.addUser('admin@x.io', 'admin');
+  const headers = { ...await t.as('admin@x.io'), origin: 'https://music.example' };
+  const call = (method: 'PUT' | 'POST', path = '') => t.app.inject({ method, url: `/api/settings/notifications/discord${path}`, headers, payload: { url: DISCORD, events: ['pending'] } });
+  expect((await call('POST', '/test')).statusCode).toBe(200);
+  expect((await call('PUT')).statusCode).toBe(200);
+  t.notifier.add('pending', request);
+  await t.notifier.flush();
+  expect(sent.map((b) => b.embeds[0].url)).toEqual(['https://music.example/requests', 'https://music.example/requests']);
 });

@@ -3,14 +3,12 @@
 #   docker compose --profile caddy up -d
 #   docker compose --profile nginx up -d
 #   docker compose --profile traefik up -d
-# Change encorr.example.com to your own address here and in the file of the proxy you chose.
+# Change encorr.example.com to your own address in the file of the proxy you chose.
 services:
   encorr:
     image: smokingquack/encorr:latest
     restart: unless-stopped
     # No "ports" on purpose. People should only reach Encorr through the proxy, which provides the HTTPS.
-    environment:
-      PUBLIC_URL: https://encorr.example.com
     volumes: ["encorr-config:/config"]
     networks: [proxy, default]
     read_only: true

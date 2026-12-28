@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { openAddress } from '../auth/address.ts';
 import { verifyPassword } from '../auth/passwords.ts';
 import { Email, slowDown } from '../auth/routes.ts';
 import { LastAdminError, type Store } from '../auth/store.ts';
@@ -24,10 +25,10 @@ const SaveOidc = z.object({ settings: OidcSettings, secret: z.string().trim().ma
 const NAMES = { plex: 'Plex', oidc: 'single sign-on' };
 const MINUTE = 60_000;
 
-export interface SignInOptions { db: Db; store: Store; people: People; identities: Identities; plex: Plex; oidc: Oidc; publicUrl: URL | null }
+export interface SignInOptions { db: Db; store: Store; people: People; identities: Identities; plex: Plex; oidc: Oidc }
 
 export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn: (req: FastifyRequest, reply: FastifyReply, userId: number) => void; isSecure: (req: FastifyRequest) => boolean }) {
-  const { db, store, people, identities, plex, oidc, publicUrl, signIn, isSecure } = o;
+  const { db, store, people, identities, plex, oidc, signIn, isSecure } = o;
   const attempts = new Map<string, Attempt>();
   const hash = (s: string) => createHash('sha256').update(s).digest('hex');
   const cookieName = (req: FastifyRequest) => (isSecure(req) ? '__Host-encorr-attempt' : 'encorr-attempt');
@@ -72,10 +73,8 @@ export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn
     } else purpose = b;
     if (b.for !== 'setup' && !(provider === 'plex' ? plex.get() : oidc.get())) return reply.code(404).send({ error: 'This way of signing in is turned off.' });
 
-    const here = `${req.protocol}://${req.headers.host}`;
-    // The cookie would not be there when the browser comes back to another address.
-    if (publicUrl && publicUrl.host !== req.headers.host) return reply.code(409).send({ error: `Open Encorr at ${publicUrl.origin} to do this.` });
-    const back = `${publicUrl?.origin ?? here}/signed-in`;
+    // Back to where they started, because the cookie would not be there at another address.
+    const back = `${openAddress(req)}/signed-in`;
     try {
       const until = Date.now() + 10 * MINUTE;
       const started = provider === 'plex' ? await plex.start(back).then((s) => ({ url: s.url, attempt: { ...purpose, until, provider, pin: s.pin } })) : await oidc.start(back).then((s) => ({ url: s.url, attempt: { ...purpose, until, provider, oidc: s.attempt } }));
@@ -180,7 +179,7 @@ export function registerSignIn(app: FastifyInstance, o: SignInOptions & { signIn
     return { ok: true };
   });
 
-  app.get('/api/settings/sign-in', admin, async (req) => ({ plex: plex.get(), oidc: oidc.get(), redirect: `${publicUrl?.origin ?? `${req.protocol}://${req.headers.host}`}/signed-in` }));
+  app.get('/api/settings/sign-in', admin, async () => ({ plex: plex.get(), oidc: oidc.get() }));
   app.put('/api/settings/sign-in/plex', admin, async (req, reply) => {
     const body = PlexSettings.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'Choose a Plex server.' });

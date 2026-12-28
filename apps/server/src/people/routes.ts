@@ -16,7 +16,7 @@ const Reset = Token.extend({ password: NewPassword });
 const Page = z.object({ before: z.coerce.number().int().positive().default(Number.MAX_SAFE_INTEGER), limit: z.coerce.number().int().min(1).max(100).default(50) });
 const GONE = 'This link has expired or has already been used. Ask for a new one.';
 
-export function registerPeople(app: FastifyInstance, o: { people: People; store: Store; publicUrl: URL | null; signIn: (req: FastifyRequest, reply: FastifyReply, userId: number) => void }) {
+export function registerPeople(app: FastifyInstance, o: { people: People; store: Store; signIn: (req: FastifyRequest, reply: FastifyReply, userId: number) => void }) {
   const { people, store, signIn } = o;
   const admin = { config: { needs: ['admin' as const] } };
   const manage = { config: { needs: ['people.manage' as const] } };
@@ -40,7 +40,7 @@ export function registerPeople(app: FastifyInstance, o: { people: People; store:
     return {
       people: all ? people.list() : [], invites: people.invites().filter((i) => all || i.createdBy === me.id),
       // `usable` groups are the ones this person may put someone in.
-      groups: people.groups().map((g) => ({ ...g, usable: covers(me, g) })), defaultGroup: people.defaultGroup().id, publicUrl: o.publicUrl?.origin ?? null,
+      groups: people.groups().map((g) => ({ ...g, usable: covers(me, g) })), defaultGroup: people.defaultGroup().id,
     };
   });
 

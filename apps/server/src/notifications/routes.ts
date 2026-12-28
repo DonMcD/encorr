@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { openAddress } from '../auth/address.ts';
 import type { Store } from '../auth/store.ts';
 import { CHANNELS, DiscordUrl, EVENTS, WebhookUrl, type Notifier } from './notify.ts';
 
@@ -23,7 +24,7 @@ export function registerNotifications(app: FastifyInstance, { notifier, store }:
   app.put('/api/settings/notifications/:channel', admin, async (req, reply) => {
     const r = read(req.params, req.body);
     if ('error' in r) return reply.code(400).send({ error: r.error });
-    if (!notifier.save(r.channel, r.url, r.events)) return reply.code(400).send({ error: 'Enter an address first.' });
+    if (!notifier.save(r.channel, r.url, r.events, openAddress(req))) return reply.code(400).send({ error: 'Enter an address first.' });
     store.audit('notification_settings', req.ip, req.session!.user.id, { channel: r.channel });
     return { ok: true };
   });
@@ -36,7 +37,7 @@ export function registerNotifications(app: FastifyInstance, { notifier, store }:
   app.post('/api/settings/notifications/:channel/test', admin, async (req, reply) => {
     const r = read(req.params, req.body);
     if ('error' in r) return reply.code(400).send({ error: r.error });
-    const problem = await notifier.test(r.channel, r.url);
+    const problem = await notifier.test(r.channel, r.url, openAddress(req));
     return problem ? reply.code(422).send({ error: problem }) : { ok: true };
   });
 }

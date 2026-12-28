@@ -28,8 +28,8 @@ export interface RequestOptions extends Pick<LidarrOptions, 'qualityProfiles' | 
 }
 export type LidarrChoice = Partial<RequestOptions['defaults']>;
 export type GroupInfo = Group & { usable: boolean };
-export interface PeopleState { people: Person[]; invites: Invite[]; groups: GroupInfo[]; defaultGroup: number; publicUrl: string | null }
-export interface SignInState { plex: PlexSettings | null; oidc: OidcSettings | null; redirect: string }
+export interface PeopleState { people: Person[]; invites: Invite[]; groups: GroupInfo[]; defaultGroup: number }
+export interface SignInState { plex: PlexSettings | null; oidc: OidcSettings | null }
 export interface Connections { hasPassword: boolean; connections: { provider: Provider; name: string; on: boolean; label: string | null }[] }
 export interface MyRequests { limit: { count: number; days: number; left: number } | null; waiting: number }
 export type NotificationState = Record<Channel, { on: boolean; events: Event[] }>;

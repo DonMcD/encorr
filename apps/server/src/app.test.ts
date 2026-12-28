@@ -77,7 +77,7 @@ test('security headers are set, and HTTPS is only promised when used', async () 
   expect(plain['x-content-type-options']).toBe('nosniff');
   expect(plain['cache-control']).toBe('no-store');
   expect(plain['strict-transport-security']).toBeUndefined();
-  const https = (await (await testApp({ publicUrl: new URL('https://encorr.test') })).app.inject('/api/status')).headers;
+  const https = (await (await testApp()).app.inject({ url: '/api/status', remoteAddress: '172.18.0.2', headers: { 'x-forwarded-proto': 'https' } })).headers;
   expect(https['strict-transport-security']).toContain('max-age');
 });
 
@@ -156,7 +156,10 @@ test('search engines are told to stay away', async () => {
 test('link previews use the address of this install', async () => {
   const webDir = mkdtempSync(join(tmpdir(), 'encorr-web-'));
   writeFileSync(join(webDir, 'index.html'), '<head><!--share-image--></head>');
-  const page = async (publicUrl: URL | null, path: string) => (await (await testApp({ webDir, publicUrl })).app.inject(path)).body;
-  for (const path of ['/', '/index.html', '/account']) expect(await page(new URL('https://music.example/'), path)).toBe('<head><meta property="og:image" content="https://music.example/og-image.png" /></head>');
-  expect(await page(null, '/')).toBe('<head></head>');
+  const { app } = await testApp({ webDir });
+  const page = async (host: string, url = '/') => (await app.inject({ url, remoteAddress: '172.18.0.2', headers: { host, 'x-forwarded-proto': 'https' } })).body;
+  for (const path of ['/', '/index.html', '/account']) expect(await page('music.example', path)).toBe('<head><meta property="og:image" content="https://music.example/og-image.png" /></head>');
+  expect(await page('192.168.1.5:5056')).toContain('https://192.168.1.5:5056/og-image.png');
+  // The address comes from the visitor, so it must not be able to add anything to the page.
+  for (const bad of ['x"><script>', "x'y", 'a b', '$&']) expect(await page(bad)).toBe('<head></head>');
 });

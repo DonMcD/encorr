@@ -235,3 +235,16 @@ describe('connecting accounts', () => {
     expect((await t.app.inject({ method: 'DELETE', url: '/api/me/connections/plex', headers: { ...sameSite, cookie: `encorr=${c.value}` } })).statusCode).toBe(409);
   });
 });
+
+test('people come back to the address they started from', async () => {
+  const t = await setup();
+  await t.save();
+  t.savePlex();
+  for (const origin of ['https://music.example', 'http://192.168.1.5:5056']) {
+    const headers = { ...sameSite, origin, host: new URL(origin).host };
+    const oidc = (await t.start('oidc', { for: 'signin' }, headers)).r.json().url;
+    expect(new URL(oidc).searchParams.get('redirect_uri')).toBe(`${origin}/signed-in`);
+    const plex = (await t.start('plex', { for: 'signin' }, headers)).r.json().url;
+    expect(decodeURIComponent(plex)).toContain(`${origin}/signed-in`);
+  }
+});

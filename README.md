@@ -85,21 +85,13 @@ Open a terminal in that folder and run:
 docker compose up -d
 ```
 
-### 3. Get your setup code
-
-```sh
-docker logs encorr
-```
-
-Look for a line like `Setup code: ABCD-EFGH-JKMN` and copy the code. It proves that the server is yours.
-
-### 4. Create your account
+### 3. Create your account
 
 Open **http://localhost:5056** in your browser. If Encorr runs on another computer, use that computer's address instead, such as `http://192.168.1.10:5056`.
 
-Enter the setup code, your name, your email and a password. This first account is the admin.
+Enter your name, your email and a password. The first person to do this is the admin, so do it before you open Encorr to the internet.
 
-### 5. Connect Lidarr
+### 4. Connect Lidarr
 
 1. In Lidarr, open **Settings → General** and copy the **API Key**.
 2. In Encorr, open **Server → Lidarr**. Enter Lidarr's address, such as `http://192.168.1.10:8686`, and paste the key.
@@ -165,25 +157,9 @@ The [FAQ](https://encorr.app/faq/) answers common questions. If you're still stu
 |---|---|
 | The page doesn't open | Run `docker logs encorr` and read the last lines. Check that you used port 5056 |
 | "Port is already allocated" | Something else uses port 5056. Change `"5056:5056"` to `"5057:5056"`, run `docker compose up -d`, and open port 5057 instead |
-| The setup code is refused | It changes every time Encorr restarts. Run `docker logs encorr` again and use the last one |
 | Encorr can't reach Lidarr | Use the computer's address, not `localhost`. Check that the same address opens Lidarr in your browser |
 | A request stays on "Requested" | Open that artist in Lidarr. If Lidarr can't find a download either, Encorr has to wait for it |
 | "Too many attempts" | Wait 15 minutes, or sign in from a browser you have used before |
-
-## Settings
-
-Most people don't need these. Everything else is set inside Encorr.
-
-| Setting | What it does |
-|---|---|
-| `PUBLIC_URL` | The full address people use, such as `https://encorr.example.com`. Set it when you use HTTPS, Plex or single sign-on |
-
-To set it, add this to `compose.yml` under `restart: unless-stopped`, lined up with it:
-
-```yaml
-    environment:
-      PUBLIC_URL: https://encorr.example.com
-```
 
 <details>
 <summary><b>For developers</b></summary>
@@ -192,7 +168,7 @@ Needs Node 24.7 or newer.
 
 ```sh
 npm install
-npm run dev:server   # http://127.0.0.1:5056, prints the setup code
+npm run dev:server   # http://127.0.0.1:5056
 npm run dev:web      # http://localhost:5173, reloads as you edit
 npm test && npm run typecheck
 ```

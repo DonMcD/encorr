@@ -76,9 +76,8 @@ export const LoginPage = (ways: Outside) => (
 );
 
 export const SetupPage = () => (
-  <EntryForm title="Set up Encorr" intro="Create the admin account. The setup code is in the Encorr log, so only someone with access to the server can do this." path="/setup" action="Create admin account" next="/settings">
-    <Field label="Setup code" name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX" required autoFocus />
-    <Field label="Your name" name="name" autoComplete="name" maxLength={80} required />
+  <EntryForm title="Set up Encorr" intro="Create your account. As the first person here, you are the admin." path="/setup" action="Create admin account" next="/settings">
+    <Field label="Your name" name="name" autoComplete="name" maxLength={80} required autoFocus />
     <Field label="Email" name="email" type="email" autoComplete="username" required />
     <Field label="Password" hint="At least 10 characters." name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required />
   </EntryForm>
