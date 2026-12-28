@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>Hi, I'm smokingquack. I make Encorr and share it here for anyone running their own music server. For help or ideas, open an issue on GitHub.</Profile>
+  <Icon>https://raw.githubusercontent.com/DonMcD/encorr/main/apps/web/public/icon-512.png</Icon>
+  <WebPage>https://encorr.app</WebPage>
+  <DonateLink>https://ko-fi.com/smokingquack</DonateLink>
+  <DonateText>Buy me a coffee</DonateText>
+</CommunityApplications>
